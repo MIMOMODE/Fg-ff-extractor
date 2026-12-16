@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Korvi</title>
+  <link rel="icon" href="assets/icons/icon32.png">
+  <link rel="stylesheet" href="src/ui/style.css">
+  <script type="module" src="src/ui/app.js"></script>
+</head>
+<body>
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="list-icon" viewBox="0 0 24 24"><path d="M3 5h17M3 11h10M3 17h7M16 14l6 4-6 4z"/></symbol>
+    <symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 0 1 6 0c0 2.4-3 2.5-3 4.5M12 17h.01"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="get" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></symbol>
+    <symbol id="stack" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5Zm0 5 10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="send-icon" viewBox="0 0 24 24"><path d="M3 4 22 12 3 20l2-8Zm2 8h8"/></symbol>
+    <symbol id="reload" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .7 6"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><path d="M3 5v5h5M3.3 10a9 9 0 1 1 1.2 7M12 7v5l3 2"/></symbol>
+    <symbol id="prefs" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M21 14a9 9 0 0 1-11-11A9.1 9.1 0 1 0 21 14Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+    <symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  </svg>
+  <header>
+    <div class="brand" dir="ltr"><img width="31" height="31" src="assets/mark.svg" alt="">Korvi <small id="version"></small></div>
+    <button type="button" id="toggleTheme" class="icon" data-title="switchTheme" data-aria-label="switchTheme"><svg aria-hidden="true"><use href="#moon"/></svg></button><button type="button" id="help" class="icon" data-title="help" data-aria-label="help"><svg aria-hidden="true"><use href="#question"/></svg></button>
+  </header>
+  <nav><button id="extractNav" data-panel="extract" type="button" aria-controls="extract"><svg aria-hidden="true"><use href="#stack"/></svg><span data-i18n="extractTab"></span></button><button id="queueNav" data-panel="queue" type="button" aria-controls="queue"><svg aria-hidden="true"><use href="#list-icon"/></svg><span data-i18n="queueTab"></span><b id="queueCount" hidden></b></button><button id="historyNav" data-panel="history" type="button" aria-controls="history"><svg aria-hidden="true"><use href="#clock"/></svg><span data-i18n="historyTab"></span></button><button id="settingsNav" data-panel="settings" type="button" aria-controls="settings"><svg aria-hidden="true"><use href="#prefs"/></svg><span data-i18n="settingsTab"></span></button></nav>
+  <main>
+    <section id="extract">
+      <form id="source" novalidate>
+        <div class="intro">
+          <div><h1 data-i18n="welcome"></h1><p data-i18n="introLine"></p></div>
+          <img src="assets/volumes.svg" alt="" width="115">
+        </div>
+        <label for="address" id="addressLabel" data-i18n="sourceLabel"></label>
+        <div class="field">
+          <svg aria-hidden="true"><use href="#link"/></svg><input dir="ltr" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://fitgirl-repacks.site/…" maxlength="2048" id="address">
+          <button type="button" id="clear" class="icon" data-title="clear" data-aria-label="clear"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+        </div>
+        <div id="quick">
+          <button type="button" id="selection"><svg aria-hidden="true"><use href="#prefs"/></svg><span id="quickText"></span></button>
+          <label class="setting"><span data-i18n="autoSend"></span><input type="checkbox" class="switch" id="autoSend"></label>
+        </div>
+        <button type="submit" id="submit" class="primary wide"><svg aria-hidden="true"><use href="#get"/></svg><span data-i18n="submit"></span></button>
+      </form>
+      <section id="results" hidden>
+        <div class="line">
+          <span id="phase" role="status"></span>
+          <button type="button" id="fresh" class="mini" data-title="newJob" data-aria-label="newJob"><svg aria-hidden="true"><use href="#plus"/></svg><span data-i18n="newJob"></span></button>
+          <button type="button" id="stop" class="mini" data-title="pause" data-aria-label="pause"><svg aria-hidden="true"><use href="#pauseIcon"/></svg><span data-i18n="pause"></span></button>
+        </div>
+        <div id="identity">
+          <img id="cover" src="assets/volumes.svg" referrerpolicy="no-referrer" alt="">
+          <div class="info"><h1 id="game" dir="auto"></h1><p id="releaseInfo"></p></div>
+        </div>
+        <div id="nativeCurrent"></div><div id="currentTransfer" hidden></div>
+        <div id="progress"><div id="segment"></div></div>
+        <div class="line counters"><strong id="count"></strong><span id="mirrors"></span></div>
+        <p id="detail"></p><div id="reviewLinks"></div><p id="waitTime" hidden></p>
+        <div id="alerts"><p id="warning"></p><div class="buttons">
+          <button type="button" id="verify" class="mini" data-title="sourcePage" data-aria-label="sourcePage"><svg aria-hidden="true"><use href="#link"/></svg><span data-i18n="sourcePage"></span></button>
+          <button type="button" id="retry" class="mini" data-title="retry" data-aria-label="retry"><svg aria-hidden="true"><use href="#reload"/></svg><span data-i18n="retry"></span></button>
+          <button type="button" id="refresh" class="mini" data-title="newLinks" data-aria-label="newLinks"><svg aria-hidden="true"><use href="#reload"/></svg><span data-i18n="newLinks"></span></button>
+        </div></div>
+        <div id="fileTools">
+          <input type="checkbox" id="all" data-aria-label="toggleAll" data-title="toggleAll">
+          <div class="field"><svg aria-hidden="true"><use href="#search"/></svg><input id="searchFile" type="search" data-placeholder="search" data-aria-label="search"></div>
+          <select id="kind" data-aria-label="filter"><option value="" data-i18n="allFiles"></option><option value="Jeu" data-i18n="game"></option><option value="Langue" data-i18n="languages"></option><option value="Option" data-i18n="options"></option><option value="ready" data-i18n="readyFiles"></option><option value="todo" data-i18n="todo"></option></select>
+        </div>
+        <div id="rows"></div>
+        <p id="empty" data-i18n="empty"></p>
+      </section>
+      <details id="overrides">
+        <summary data-i18n="manualLists"></summary>
+        <input id="backup" dir="ltr" data-placeholder="backup" data-aria-label="backup" maxlength="2048" autocomplete="off">
+        <input id="dataPaste" dir="ltr" data-placeholder="dataPaste" data-aria-label="dataPaste" maxlength="2048" autocomplete="off">
+        <p data-i18n="backupHint"></p>
+        <button type="button" id="recover" data-title="recover" data-aria-label="recover"><svg aria-hidden="true"><use href="#reload"/></svg><span data-i18n="recover"></span></button>
+      </details>
+      <footer id="actions" hidden>
+        <div class="line">
+          <span id="chosen"></span>
+          <select id="mode" data-aria-label="export"><option value="direct" data-i18n="direct"></option><option value="readyOnly" data-i18n="readyOnly"></option><option value="filekeeper" data-i18n="fkMixed"></option><option value="datanodes" data-i18n="dnMixed"></option><option value="page" data-i18n="pages"></option></select>
+        </div>
+        <p id="modeHint"></p>
+        <div class="buttons"><button type="button" id="save" class="icon" data-title="save" data-aria-label="save"><svg aria-hidden="true"><use href="#get"/></svg></button><button type="button" id="copyAll" class="icon" data-title="copy" data-aria-label="copy"><svg aria-hidden="true"><use href="#copy"/></svg></button><button type="button" id="send" class="primary" data-title="send" data-aria-label="send"><svg aria-hidden="true"><use href="#send-icon"/></svg><span data-i18n="send"></span></button></div>
+      </footer>
+    </section>
+    <section id="queue" hidden>
+      <div class="line">
+        <h1 data-i18n="queueTitle"></h1>
+        <button type="button" id="queuePause" class="mini" hidden></button>
+      </div>
+      <p id="queueHint" data-i18n="queueHint"></p>
+      <form id="addGames">
+        <textarea dir="ltr" rows="2" id="gameURLs" data-aria-label="queueInput" aria-describedby="queueHint" autocomplete="off" spellcheck="false" required maxlength="82000" placeholder="https://fitgirl-repacks.site/…"></textarea>
+        <div class="line">
+          <span id="pendingCount" role="status"></span>
+          <button type="submit" id="enqueue" class="primary"><svg aria-hidden="true"><use href="#plus"/></svg><span data-i18n="enqueue"></span></button>
+        </div>
+      </form>
+      <p id="queueMode"></p>
+      <button type="button" id="openManager" class="wide" data-i18n="managerOpen"></button>
+      <div id="nativeList"></div>
+      <div id="queueList"></div>
+      <div id="transferSection" hidden>
+        <h2 data-i18n="transfers"></h2>
+        <div id="transferList"></div>
+      </div>
+      <button type="button" id="openAccount" class="wide"></button>
+    </section>
+    <section id="history" hidden>
+      <div class="line"><h1 data-i18n="recent"></h1><button type="button" id="clearHistory" class="mini" data-title="clearAll" data-aria-label="clearAll"><span data-i18n="clearAll"></span></button></div>
+      <p data-i18n="historyHint"></p>
+      <div id="recent"></div>
+      <div id="none"><svg aria-hidden="true"><use href="#clock"/></svg><span data-i18n="emptyHistory"></span></div>
+    </section>
+    <section id="settings" hidden>
+      <label class="setting"><span data-i18n="engineLabel"></span>
+        <select id="destination"><option value="native">Korvi Manager</option><option value="jd">JDownloader</option></select>
+      </label>
+      <div id="managerSetup">
+        <p data-i18n="managerHelp"></p>
+        <button id="launchManager" class="wide" data-i18n="managerOpen"></button>
+      </div>
+      <h2 data-i18n="pickFiles"></h2>
+      <p data-i18n="prefHint"></p>
+      <details id="packs"><summary><span data-i18n="packTitle"></span><span id="packSummary"></span></summary>
+        <p data-i18n="packHint"></p>
+        <div class="buttons" id="packTools">
+          <button id="useBrowser" class="mini" data-i18n="useBrowser"></button>
+          <button id="allLanguages" class="mini" data-i18n="allLanguages"></button>
+        </div>
+        <div id="languages"></div>
+      </details>
+      <label class="setting"><span data-i18n="includeExtras"></span><input type="checkbox" class="switch" id="extras"></label>
+      <h2 data-i18n="automation"></h2>
+      <label class="setting"><span data-i18n="autoSend"></span><input type="checkbox" class="switch" id="auto"></label>
+      <label class="setting" id="torrentSetting"><span data-i18n="autoTorrents"></span><input type="checkbox" class="switch" id="autoTorrents"></label>
+      <label class="setting"><span data-i18n="fallback"></span><input type="checkbox" class="switch" id="fallbackAuto"></label>
+      <details id="account">
+        <summary data-i18n="apiTitle"></summary>
+        <p id="accountState"></p>
+        <form id="signin">
+          <p data-i18n="apiInfo"></p>
+          <input type="email" dir="ltr" id="email" required maxlength="254" autocomplete="off" data-placeholder="apiEmail" data-aria-label="apiEmail">
+          <input type="password" dir="ltr" id="password" autocomplete="off" maxlength="512" required data-placeholder="apiPassword" data-aria-label="apiPassword">
+          <button type="submit" id="connect" class="primary wide" data-i18n="apiConnect"></button>
+        </form>
+        <select id="device" class="wide" data-aria-label="apiDevice" hidden></select>
+        <button type="button" id="disconnect" class="wide" data-i18n="apiDisconnect" hidden></button>
+      </details>
+      <h2 data-i18n="desktopAlerts"></h2>
+      <label class="setting"><span data-i18n="notifyExtract"></span><input id="notifyExtract" class="switch" type="checkbox"></label>
+      <label class="setting"><span data-i18n="notifyStart"></span><input id="notifyStart" class="switch" type="checkbox"></label>
+      <h2 data-i18n="appearance"></h2>
+      <label class="setting"><span data-i18n="language"></span><select id="language"><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select></label>
+      <label class="setting"><span data-i18n="theme"></span><select id="theme"><option value="system" data-i18n="system"></option><option value="dark" data-i18n="dark"></option><option value="light" data-i18n="light"></option></select></label>
+      <h2 data-i18n="privacy"></h2><label class="setting"><span data-i18n="keepHistory"></span><input type="checkbox" class="switch" id="keepHistory"></label>
+      <button type="button" id="updateCheck" class="wide" data-title="updateCheck" data-aria-label="updateCheck"><svg aria-hidden="true"><use href="#reload"/></svg><span data-i18n="updateCheck"></span></button>
+    </section>
+  </main>
+  <div role="status" id="feedback" hidden></div>
+  <template id="row">
+    <div class="row">
+      <input type="checkbox" class="pick">
+      <div class="info">
+        <a class="file" target="_blank" rel="noreferrer noopener" dir="ltr"></a>
+        <div class="meta"><span class="state"></span><span class="host"></span></div>
+        <div class="fix" hidden>
+          <span class="reason"></span>
+          <div class="fixButtons">
+            <button class="one" data-i18n="retry"></button>
+            <a class="fk" target="_blank" rel="noreferrer noopener">FileKeeper</a>
+            <a class="dn" target="_blank" rel="noreferrer noopener">DataNodes</a>
+            <button class="importDN" data-i18n="importDN"></button>
+          </div>
+        </div>
+      </div>
+      <button class="icon copyOne" data-aria-label="copy"><svg aria-hidden="true"><use href="#copy"/></svg></button>
+    </div>
+  </template>
+  <dialog id="confirm"><h2 id="confirmMessage"></h2><div class="jd-buttons">
+    <button type="button" id="cancelDialog" class="mini" data-title="close" data-aria-label="close"><span data-i18n="close"></span></button><button type="button" id="proceed" class="primary" data-title="clearAll" data-aria-label="clearAll"><span data-i18n="clearAll"></span></button>
+  </div></dialog>
+  <dialog id="guide">
+    <form method="dialog"><button class="icon" data-aria-label="close" aria-label="Fermer"><svg><use href="#cross"/></svg></button></form>
+    <h2 data-i18n="help">Mode d’emploi</h2>
+    <ol>
+      <li data-i18n="guide1"></li>
+      <li data-i18n="guide2"></li>
+      <li data-i18n="guide3"></li>
+      <li data-i18n="guide4"></li>
+      <li data-i18n="guide5"></li>
+      <li data-i18n="guide6"></li>
+      <li data-i18n="guideQueue"></li>
+    </ol>
+    <p data-i18n="guideEnd"></p>
+  </dialog>
+  <dialog id="updateDialog" aria-labelledby="updateTitle" aria-describedby="updateText">
+    <div class="jd-heading">
+      <svg id="updateMark" aria-hidden="true" viewBox="0 0 24 24"><use href="#reload"/></svg>
+      <h2 id="updateTitle" data-i18n="updateTitle">Mise à jour de l’extension</h2>
+    </div>
+    <p id="updateText" role="status"></p>
+    <a id="releasePage" hidden data-i18n="releasePage" target="_blank" rel="noopener noreferrer">Voir les versions sur GitHub</a>
+    <div class="jd-buttons">
+      <button id="updateClose" data-i18n="close" type="button">Fermer</button>
+      <button id="chooseFolder" data-i18n="chooseFolder" class="primary" type="button" hidden>Choisir le dossier</button>
+      <button id="installUpdate" data-i18n="installUpdate" class="primary" type="button" hidden>Installer la mise à jour</button>
+    </div>
+  </dialog>
+  <dialog id="jdDialog" aria-labelledby="jdTitle" aria-describedby="jdHint jdPending">
+    <div class="jd-heading">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 16V6q0-2 2-2h14q2 0 2 2v10H3ZM2 20h20M12 7v3m0 3h.01"/></svg>
+      <h2 id="jdTitle" data-i18n="jdTitle">Vérifie que JDownloader est ouvert</h2>
+    </div>
+    <p id="jdHint" data-i18n="jdHint"></p>
+    <p id="jdPending"></p><p id="jdClock" aria-live="off"></p>
+    <div class="jd-buttons">
+      <button id="jdCancel" type="button" data-i18n="jdCancel">Annuler l’envoi</button>
+      <button id="jdRetry" type="button" class="primary" autofocus>
+        <svg aria-hidden="true"><use href="#reload"/></svg>
+        <span data-i18n="jdRetry">Réessayer maintenant</span>
+      </button>
+    </div>
+  </dialog>
+  <dialog id="manual">
+    <form method="dialog"><button class="icon" data-aria-label="close" aria-label="Fermer"><svg><use href="#cross"/></svg></button></form>
+    <h2 data-i18n="manual">Copie manuelle</h2>
+    <p data-i18n="ctrl">Utilise Ctrl + C pour copier les liens sélectionnés.</p>
+    <textarea dir="ltr" readonly rows="7" data-aria-label="chosenLinks" aria-label="Liens sélectionnés"></textarea>
+  </dialog>
+</body>
+</html>

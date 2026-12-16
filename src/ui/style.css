@@ -1,0 +1,259 @@
+* {box-sizing:border-box}
+:root {
+  color-scheme:light;
+  --bg:#f8faff; --paper:#fff; --ink:#152641; --quiet:#50637e; --edge:#dce3f0;
+  --blue:#304de0; --accent:#2948da; --wash:#eaf0ff; --positive:#057860;
+  --amber:#9d4b10; --alert:#fff0db; --switch:#b2bfd5;
+  font:13px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  background:var(--bg); color:var(--ink); accent-color:var(--blue);
+}
+:root[data-dark] {
+  color-scheme:dark;
+  --bg:#131927; --paper:#1c2538; --ink:#f2f6ff; --quiet:#a8bbd9; --edge:#303e59;
+  --blue:#4260ed; --accent:#a1b4ff; --wash:#242f51; --positive:#58dcc1;
+  --amber:#ffbe7b; --alert:#3a2b24; --switch:#53617a;
+}
+[hidden],.defs,:is(p,div.buttons):empty {display:none!important}
+body {min-width:424px;max-width:470px;margin:0 auto;overflow-x:hidden}
+body,button,select,input,textarea {font:inherit;color:inherit}
+button,select,input:not([type=checkbox]),textarea,.field {
+  min-width:0;background:var(--paper);border:1px solid var(--edge);border-radius:9px;
+}
+button,select,summary,input[type=checkbox],.setting {cursor:pointer}
+button,select {min-height:34px;padding:0 11px;font-weight:600}
+button {display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button:enabled:hover,summary:hover,.file:hover {color:var(--accent)}
+button:enabled:hover {background:var(--wash)}
+button:disabled,select:disabled,input:disabled {cursor:default;opacity:.52}
+:focus-visible,.field:focus-within {outline:2px solid var(--accent);outline-offset:2px}
+button.icon {min-height:32px;width:32px;flex:none;padding:0;color:var(--quiet);background:transparent;border-color:transparent}
+svg {width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+button.primary {background:var(--blue);color:white;min-height:39px;border-color:transparent;font-size:14px}
+button.primary:enabled:hover {color:white;background:#263fc7}
+.wide {width:100%}
+button.mini,.fixButtons button {font-size:12px;padding:0 8px;min-height:28px;color:var(--accent)}
+.mini svg {width:14px;height:14px}
+h1,h2,p {margin:0;text-wrap:pretty;overflow-wrap:anywhere}
+h1,h2,.brand {font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-weight:720;line-height:1.23}
+h1 {font-size:19px;letter-spacing:-.5px}
+h2 {font-size:16px}
+p {font-size:12.5px;color:var(--quiet);margin-top:6px}
+a {color:var(--accent)}
+header,nav,.brand,.line,.buttons,.field,.intro,.setting,.meta,.fixButtons,.jd-buttons,.jd-heading,#fileTools,#quick button,#jdPending {
+  display:flex;align-items:center;gap:8px
+}
+header {padding:13px 14px 10px 18px;gap:4px}
+.brand {font-size:18px;letter-spacing:-.6px;font-style:italic;margin-inline-end:auto}
+.brand small {font-size:11px;font-weight:600;color:var(--quiet);font-style:normal;letter-spacing:0}
+nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--edge);padding:0 10px;gap:0}
+nav button {padding:0 4px;color:var(--quiet);min-height:40px;font-size:13px}
+nav button,#quick button {background:none;border:0;border-radius:0}
+nav button[aria-current] {color:var(--accent);}
+/* Chrome's action popup can have a shorter viewport on small screens.
+   Reserve a stable size for long panels and keep scrolling inside the panel. */
+html:has(#extract:not([hidden]) :is(#results:not([hidden]),#overrides[open])),
+html:has(:is(#settings,#history,#queue):not([hidden])) {height:573px;overflow:hidden}
+#extract:has(#source:not([hidden])):has(#overrides:not([open])) {max-height:477px}
+main>section {padding:16px 18px;max-height:min(477px, max(240px, 100vh - 96px));overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--switch) transparent}
+.intro {gap:14px;margin:2px 0 17px}
+.intro h1 {font-size:21px}
+.intro img {width:30%;height:auto;max-height:82px}
+#addressLabel {display:block;font-weight:600;margin-bottom:7px;font-size:12.5px}
+.field {padding:0 5px 0 11px;color:var(--quiet);gap:7px}
+.field input:not([type=checkbox]) {outline:none;border:0;height:41px;flex:1;color:var(--ink);padding:0;background:transparent}
+input::placeholder {color:var(--quiet);opacity:.86}
+#quick {margin:9px 0 11px}
+#quick button {width:100%;padding:3px 0;font-size:12.5px;color:var(--accent);justify-content:start;text-align:start}
+#quick button span,#packSummary {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.setting {justify-content:space-between;min-height:40px;font-weight:520;gap:12px}
+.setting select {font-size:12.5px}
+#settings .setting {padding:7px 0;border-bottom:1px solid var(--edge)}
+#settings h2:not(:first-child) {margin-top:19px}
+#settings .wide {margin-top:16px;color:var(--accent)}
+input[type=checkbox] {width:16px;height:16px;flex:none;margin:0}
+input[type=checkbox].switch {appearance:none;width:32px;height:19px;border-radius:12px;background:var(--switch);padding:3px}
+.switch::before {display:block;content:"";width:13px;height:13px;border-radius:50%;background:#fff}
+input[type=checkbox].switch:checked {background:var(--blue)}
+details:not(#overrides) {margin-top:10px;padding-bottom:7px;border-bottom:1px solid var(--edge)}
+summary {color:var(--quiet);font-weight:600;padding:4px 0}
+#packSummary {float:inline-end;max-width:47%;color:var(--accent)}
+#packTools {margin-top:10px;flex-wrap:wrap}
+#languages {display:grid;grid-template-columns:repeat(2,1fr);gap:9px 10px;padding:12px 0}
+#languages label {display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px}
+#overrides {margin-top:11px}
+#overrides summary {font-size:12px}
+#overrides input,textarea {width:100%;padding:8px;margin-top:6px}
+#recover {margin-top:8px}
+.line {justify-content:space-between}
+#phase {color:var(--accent);font-weight:650;font-size:13px}
+#phase[data-state=complete],#phase[data-state=sent] {color:var(--positive)}
+#game {font-size:17px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0}
+#progress {overflow:hidden;height:9px;background:var(--edge);border-radius:5px;position:relative}
+#progress::after {content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 10px,var(--bg) 10px 12px)}
+#segment {height:100%;background:var(--blue)}
+#segment.done {background:var(--positive)}
+.counters {margin-top:7px;font-size:12px;flex-wrap:wrap;row-gap:2px}
+#mirrors,.meta,.date,#chosen {color:var(--quiet);font-size:11.5px}
+#alerts .buttons {flex-wrap:wrap;margin-top:8px}
+#warning,.reason {color:var(--amber);overflow-wrap:anywhere}
+#detail {overflow-wrap:anywhere}
+#fileTools {margin:13px 0 6px;gap:10px;position:sticky;top:-16px;background:var(--bg);z-index:1;padding:5px 0}
+#fileTools .field {flex:1;min-width:0}
+#fileTools input[type=search] {height:32px;font-size:12px}
+select {max-width:53%;font-size:12px;padding:0 5px}
+.row,.history-row {display:flex;align-items:center;gap:10px;border-top:1px solid var(--edge);min-height:51px;padding:8px 0}
+.info {min-width:0;flex:1}
+.file {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;text-decoration:none;color:var(--ink);font-size:12.5px}
+.meta {margin-top:1px;gap:7px}
+.state::before {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-inline-end:5px;background:currentColor;vertical-align:1px}
+.row[data-tone=ok] .state {color:var(--positive)}
+.row[data-tone=error] .state {color:var(--amber)}
+.row[data-tone=busy] .state {color:var(--accent)}
+.fix {font-size:12px;margin-top:5px}
+.fixButtons {margin-top:4px;flex-wrap:wrap}
+footer {position:sticky;bottom:-16px;background:var(--paper);padding:10px 18px 13px;margin:10px -18px -16px;border-top:1px solid var(--edge);box-shadow:0 -4px 14px #13204108;z-index:2}
+footer select {min-height:28px;max-width:61%;background:var(--bg)}
+footer .buttons {margin-top:9px}
+footer button.icon {border-color:var(--edge);min-height:39px;width:39px;color:var(--accent)}
+#send {flex:1;font-size:13px}
+#modeHint {font-size:11.5px}
+#recent {margin-top:14px}
+.history-row strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.date {margin-top:4px}
+#none {text-align:center;padding:45px 0;color:var(--quiet)}
+#none svg {display:block;width:30px;height:30px;margin:0 auto 12px}
+#feedback {position:fixed;bottom:12px;inset-inline:12px;z-index:5;background:var(--ink);color:var(--paper);font-weight:550;padding:12px 15px;border-radius:10px;pointer-events:none;box-shadow:0 6px 20px #13192733}
+#feedback.error {color:var(--amber);background:var(--alert)}
+dialog {width:calc(100% - 24px);max-height:92vh;overflow:auto;border:1px solid var(--edge);border-radius:15px;background:var(--paper);color:var(--ink);padding:19px;box-shadow:0 10px 32px #10172a44}
+dialog::backdrop {background:#0b13266b}
+dialog form {float:inline-end}
+dialog li {margin-top:9px}
+dialog ol {padding-inline-start:18px}
+.jd-heading svg {color:var(--accent);width:23px;height:23px}
+.jd-buttons {justify-content:end;margin-top:16px;flex-wrap:wrap}
+.jd-buttons button {font-size:12.5px;min-height:35px}
+#jdPending,#releasePage {margin-top:12px;color:var(--accent)}
+#releasePage {display:inline-block}
+:lang(ar) :is(h1,h2) {letter-spacing:0;line-height:1.5}
+[dir=rtl] .file {text-align:right}
+[dir=rtl] #send svg {transform:scaleX(-1)}
+@media(max-width:375px) and (display-mode: standalone) {
+  body {min-width:0;width:100vw}
+  main>section {padding-inline:12px}
+  footer {padding-inline:12px;margin-inline:-12px}
+  nav button {font-size:12px;gap:4px}
+  .brand {font-size:16px}
+  .intro img {width:24%}
+}
+
+/* A single travelling tab indicator and a continuous progress track. */
+:root {--ease:cubic-bezier(.2,.75,.2,1)}
+nav {position:relative}
+nav button {gap:5px;font-size:12.5px}
+nav button svg {width:15px;height:15px}
+nav::after {
+  --step:100%;
+  content:"";position:absolute;bottom:0;inset-inline-start:10px;height:2px;
+  width:calc((100% - 20px)/4);background:var(--accent);border-radius:3px;
+  transform:translateX(calc(var(--page,0)*var(--step)));transition:transform .24s var(--ease)
+}
+[dir=rtl] nav::after {--step:-100%}
+#queueCount {font-size:10.5px;min-width:18px;line-height:18px;padding:0 4px;border-radius:12px;color:white;background:var(--blue)}
+#queueNav:has(#queueCount:not([hidden])) svg {display:none}
+#queue .line {flex-wrap:wrap}
+#queuePause {color:var(--accent)}
+#gameURLs {resize:vertical;min-height:58px;max-height:114px;font-size:12.5px;line-height:1.55}
+#addGames .line {margin-top:8px}
+#pendingCount,#waitTime,#jdClock {font-size:12px;font-weight:600;color:var(--accent)}
+#queueMode {margin:9px 0 13px;font-size:12px}
+#queueList {border-bottom:1px solid var(--edge)}
+.queueRow {display:flex;gap:10px;align-items:center;min-height:65px;padding:9px 0;border-top:1px solid var(--edge)}
+.queueRow strong,.transferTitle {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}
+.queueRow .date {margin-top:2px}
+.queueRow .icon {font-size:20px;width:25px}
+.queueRow.live .date {color:var(--accent)}
+#openAccount {margin-top:15px;font-size:12px;color:var(--accent);overflow-wrap:anywhere}
+#identity {display:flex;gap:12px;align-items:center;margin:11px 0 14px}
+#game {margin:0}
+#cover,.thumbnail {flex:none;object-fit:cover;width:51px;height:68px;border-radius:6px;background:var(--wash)}
+.thumbnail {width:34px;height:45px;border-radius:4px}
+#identity .fallback,.queueRow .fallback {object-fit:contain;padding:2px}
+#releaseInfo {font-size:11.5px;font-variant-numeric:tabular-nums;margin-top:4px}
+#account summary,#accountState {overflow-wrap:anywhere}
+#signin input {width:100%;margin-top:8px;padding:8px}
+#settings #connect {color:white;margin-top:9px}
+#device {max-width:none}
+#transferSection {margin-top:18px}
+.transfer {border-inline-start:3px solid var(--positive);padding:7px 11px;background:var(--paper);margin:10px 0 14px;font-size:12px}
+.transferTitle {margin-bottom:4px}
+.transferStats {flex-wrap:wrap;gap:3px 8px;color:var(--quiet);font-variant-numeric:tabular-nums;font-size:11.5px}
+.transferState {font-weight:600;color:var(--positive)}
+.transfer progress {height:6px;width:100%;border:0;appearance:none;margin:8px 0;border-radius:4px;overflow:hidden}
+.transfer progress::-webkit-progress-bar {background:var(--edge)}
+.transfer progress::-webkit-progress-value {background:var(--positive);transition:width .6s var(--ease)}
+#currentTransfer:not([hidden]) + #progress,
+#results.submitted:has(#currentTransfer:not([hidden])) #detail {display:none}
+#extract:has(#results.submitted) #actions {position:sticky}
+#results:has(#nativeCurrent:not(:empty)) #cover {height:45px;width:34px}
+#results:has(#nativeCurrent:not(:empty)) #identity {margin:6px 0}
+#nativeCurrent:not(:empty) ~ #alerts .buttons {margin-top:4px}
+#nativeCurrent:not(:empty) ~ #fileTools {margin-block:5px}
+#nativeCurrent:not(:empty) ~ .counters {margin-block:3px}
+#nativeCurrent .managed {margin-block:4px;padding-block:6px}
+#nativeCurrent .managed .transferStats {line-height:1.2}
+#results.submitted:has(#currentTransfer:not([hidden])) #alerts .buttons {margin-top:0}
+#results.submitted:has(#currentTransfer:not([hidden])) #alerts:not(:has(#warning:not(:empty))) {display:flex;justify-content:end;margin-top:6px}
+#results.submitted:has(#currentTransfer:not([hidden])) #fileTools {margin-top:4px}
+#results.submitted:has(#currentTransfer:not([hidden])) #progress + .counters {margin-top:0}
+button,select,summary,a,input,.field,.switch::before {
+  transition:transform .17s var(--ease),color .17s,background-color .17s,border-color .17s,box-shadow .17s,opacity .17s;
+  -webkit-tap-highlight-color:transparent
+}
+button svg {transition:transform .21s var(--ease)}
+button:enabled:hover:not(nav button) {transform:translateY(-1px)}
+button.primary:enabled:hover {box-shadow:0 4px 12px #304de032}
+button:enabled:active,button:enabled:hover:active,select:active,summary:active,.fix a:active {transform:scale(.965)}
+#send:hover svg {transform:translate(2px,-2px)}
+[dir=rtl] #send:hover svg {transform:translate(-2px,-2px) scaleX(-1)}
+#toggleTheme:hover svg,#refresh:hover svg,#retry:hover svg,#updateCheck:hover svg {transform:rotate(32deg)}
+#fresh:hover svg {transform:rotate(90deg)}
+.switch:checked::before {margin:0;transform:translateX(13px)}
+[dir=rtl] .switch:checked::before {transform:translateX(-13px)}
+button[aria-busy=true],#account[aria-busy=true] button {cursor:progress}
+#phase,.queueRow.live .date,#jdClock {display:flex;align-items:center;gap:6px}
+.working #phase::before,.queueRow.live .date::before,button[aria-busy=true]::before,#account[aria-busy=true] summary::after,#jdClock:not(:empty)::before {
+  display:inline-block;content:"";width:11px;height:11px;border:2px solid currentColor;border-inline-end-color:transparent;
+  border-radius:50%;animation:spin .76s linear infinite;flex:none
+}
+button[aria-busy=true] svg {display:none}
+#account[aria-busy=true] summary::after {margin-inline-start:9px}
+#segment {transition:width .45s var(--ease),background-color .22s}
+.working #progress::before,.skeleton .info::after {
+  position:absolute;content:"";inset:0;background:linear-gradient(100deg,transparent 25%,var(--accent) 50%,transparent 75%);
+  opacity:.32;animation:scan 1.55s ease-in-out infinite
+}
+.skeleton .info {position:relative;overflow:hidden;background:var(--wash);border-radius:5px;padding:8px}
+.skeleton .info::after {opacity:.09}
+#updateMark.working {animation:spin 1.2s linear infinite}
+dialog[open],#feedback:not([hidden]),details[open]>:not(summary),#currentTransfer:not([hidden]) {animation:reveal .19s var(--ease)}
+dialog[open]::backdrop {animation:appear .17s ease-out}
+@keyframes appear {from {opacity:0}}
+@keyframes spin {to {transform:rotate(360deg)}}
+@keyframes scan {from {transform:translateX(-100%)}to {transform:translateX(100%)}}
+@keyframes reveal {from {opacity:0;transform:translateY(4px) scale(.985)}to {opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after,dialog::backdrop {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  button:enabled:is(:hover,:active),summary:active,select:active,.fix a:active,button:hover svg {transform:none!important}
+  .working #progress::before,.skeleton .info::after {display:none}
+}
+
+#openManager {margin:0 0 10px;color:var(--accent)}
+#reviewLinks a {display:block;padding:7px 0;overflow-wrap:anywhere}
+.managed canvas {width:100%;height:29px;margin-top:5px}
+.managed .buttons {gap:8px;margin-top:7px}
+.managed .line>span {color:var(--positive);font-weight:600}
+.managed .transferTitle {margin:0;flex:1}
+#nativeCurrent:not(:empty) ~ #progress {display:none}
+#managerSetup {padding-bottom:16px}
+#settings #launchManager {margin-top:8px}
+.brand small {font-size:10px}

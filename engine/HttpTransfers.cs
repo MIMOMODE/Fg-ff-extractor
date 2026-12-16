@@ -1,0 +1,303 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Sockets;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Korvi;
+
+sealed class RateLimit
+{
+    readonly Lock gate=new();
+    long next;
+    int lastRate;
+    public Task Wait(int count,int kib,CancellationToken ct){
+        if(kib<=0) return Task.CompletedTask;
+        lock(gate){
+            long now=Stopwatch.GetTimestamp();
+            if(lastRate!=kib){lastRate=kib;next=now;}
+            next=Math.Max(now,next)+ (long)count*Stopwatch.Frequency/(1024L*kib);
+            return Task.Delay(TimeSpan.FromSeconds((double)(next-now)/Stopwatch.Frequency),ct);
+        }
+    }
+}
+
+sealed partial class HttpTransfers : IDisposable
+{
+    readonly HttpClient client;
+    readonly RateLimit limiter=new();
+    readonly Func<int> rate;
+    public HttpTransfers(Func<int> rate, HttpMessageHandler? testHandler=null){
+        this.rate=rate;
+        client=new(testHandler ?? new SocketsHttpHandler {
+            AllowAutoRedirect=false, UseCookies=false, UseProxy=false,
+            ConnectTimeout=TimeSpan.FromSeconds(15), PooledConnectionLifetime=TimeSpan.FromMinutes(4),
+            ConnectCallback=async(ctx,ct)=>{
+                // Resolve and pin the public endpoint on every new connection.
+                foreach(var ip in await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host,ct)){
+                    if(!Guard.Public(ip)) continue;
+                    var socket=new Socket(ip.AddressFamily,SocketType.Stream,ProtocolType.Tcp){NoDelay=true};
+                    try {
+                        await socket.ConnectAsync(ip,ctx.DnsEndPoint.Port,ct);
+                        return new NetworkStream(socket,true);
+                    } catch(SocketException){socket.Dispose();}
+                      catch {socket.Dispose();throw;}
+                }
+                throw new HttpRequestException("No public endpoint");
+            }
+        }){Timeout=Timeout.InfiniteTimeSpan};
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Korvi/1.0");
+    }
+    public void Dispose()=>client.Dispose();
+
+    async Task<HttpResponseMessage> Get(Uri uri,long? from,long? to,CancellationToken ct,bool allowRedirects=true){
+        for(int i=0;i<6;i++){
+            using var request=new HttpRequestMessage(HttpMethod.Get,Guard.Web(uri.AbsoluteUri));
+            if(from.HasValue) request.Headers.Range=new RangeHeaderValue(from,to);
+            using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token);
+            if((int)response.StatusCode is >=300 and <400 && response.Headers.Location is Uri redirect){
+                response.Dispose();
+                if(!allowRedirects)throw new InvalidDataException("Unexpected torrent redirect");
+                uri=new Uri(uri,redirect);
+                continue;
+            }
+            try {
+                response.EnsureSuccessStatusCode();
+                string? type=response.Content.Headers.ContentType?.MediaType;
+                if(type is "text/html" or "application/xhtml+xml" or "application/javascript" or "application/json"
+                    or "application/x-msdownload" || response.Content.Headers.ContentEncoding.Count>0)
+                    throw new InvalidDataException("The host returned a page or executable");
+                return response;
+            } catch {response.Dispose();throw;}
+        }
+        throw new InvalidDataException("Too many redirects");
+    }
+
+    public async Task<byte[]> Metadata(string source,CancellationToken ct){
+        var page=Guard.Web(source);
+        if(FileKeeperPage(page))return await FileKeeperMetadata(page,ct);
+        using var res=await Get(page,null,null,ct);
+        return await ReadBounded(res,8*1024*1024,ct);
+    }
+
+    static async Task<byte[]> ReadBounded(HttpResponseMessage res,int max,CancellationToken ct){
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(40));
+        using var input=await res.Content.ReadAsStreamAsync(timeout.Token);
+        using var output=new MemoryStream();
+        var buffer=new byte[16384];
+        while(await input.ReadAsync(buffer,timeout.Token) is int n && n>0){
+            if(output.Length+n>max) throw new InvalidDataException("Metadata response too large");
+            output.Write(buffer,0,n);
+        }
+        return output.ToArray();
+    }
+    static string? Tag(HttpResponseMessage response){
+        var tag=response.Headers.ETag;
+        return tag is {IsWeak:false} ? tag.Tag : response.Content.Headers.LastModified?.ToString("R");
+    }
+
+    static void CheckRange(HttpResponseMessage response,long from,long to,long? size){
+        var r=response.Content.Headers.ContentRange;
+        if(response.StatusCode!=HttpStatusCode.PartialContent || r?.Unit!="bytes" || r.From!=from ||
+            r.To!=to || r.Length is not >0 || size.HasValue && size!=r.Length)
+            throw new InvalidDataException("Host returned an inconsistent byte range");
+    }
+
+    // Start with useful bytes, including on hosts that ignore Range. Only a resume
+    // needs a one-byte validator probe. Older partials have equally sized pieces.
+    internal const int FirstBlock=24*1024*1024;
+    static int Parts(long size,int maxStreams)=>
+        maxStreams==1 || size<=FirstBlock ? 1 : (int)Math.Clamp(size/FirstBlock,2,maxStreams);
+
+    public async Task Fetch(Transfer item,string dir,int streams,CancellationToken ct,bool fullSpeed=false){
+        var source=Guard.Web(item.Sources[item.ActiveSource]);
+        var output=Path.Combine(dir,item.Name);
+        var part=Path.Combine(dir,".fg-"+item.Id);
+        string Chunk(int i)=>part+"."+i;
+        if(File.Exists(output)){
+            if(item.Hash==null || !await VerifyFile(output,item.Hash,ct)) throw new InvalidDataException("Destination already exists");
+            Guard.Mark(output);
+            return;
+        }
+        item.State="Connecting";
+        bool checkSaved=item.PartCount is >=1 and <=16 && item.Size>0 && item.Validator!=null;
+        long? requestedEnd=checkSaved ? 0 : streams==1 ? null : FirstBlock-1;
+        using var first=await Get(source,0,requestedEnd,ct);
+        bool ranges=first.StatusCode==HttpStatusCode.PartialContent;
+        long total=(ranges?first.Content.Headers.ContentRange?.Length:first.Content.Headers.ContentLength) ?? 0;
+        if(ranges) CheckRange(first,0,Math.Min(total-1,requestedEnd??long.MaxValue),null);
+        var tag=Tag(first);
+        var validator=item.Sha256 ?? (tag==null?null:source.Host+"|"+tag);
+        bool resume=checkSaved && ranges && item.Validator==validator && total==item.Size;
+        bool useFirst=!ranges || !checkSaved;
+        int count=resume ? item.PartCount : ranges ? Parts(total,streams) : 1;
+        long prefix=resume ? item.FirstPartSize : useFirst && count>1 ? FirstBlock : 0;
+        if(prefix<0 || prefix>0 && (count<2 || prefix>=total))throw new InvalidDataException("Invalid partial layout");
+        if(!useFirst)first.Dispose();
+        string staging=part+".partial";
+        // Never reinterpret old chunk files as a positional download on a mode change.
+        bool direct=count>1 && (resume ? item.DirectRanges : fullSpeed);
+        if(!resume){
+            if(item.DirectRanges || File.Exists(staging)){
+                RangeFile.ClearMap(staging);
+                File.Delete(staging);
+            }
+            for(int i=0;i<Math.Min(item.PartCount,16);i++)File.Delete(Chunk(i));
+        }
+        item.DirectRanges=direct;
+        item.Size=total;item.Validator=validator;item.PartCount=count;item.FirstPartSize=prefix;item.Bytes=0;
+        item.State="Downloading";
+        // The first block has a fixed length. Remaining boundaries must survive
+        // a mode change and restart, even when the active stream limit changes.
+        long Boundary(int i){
+            if(i==0)return 0;
+            long start=prefix;
+            int pieces=count-(prefix>0?1:0), index=i-(prefix>0?1:0);
+            long remaining=total-start;
+            return start+remaining/pieces*index+remaining%pieces*index/pieces;
+        }
+
+        using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        bool inline=count==1 && !resume;
+        var header=inline ? new byte[512] : null;
+        using var cancel=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var slots=new SemaphoreSlim(streams);
+        async Task DownloadPart(int index,RangeFile? target){
+            var token=cancel.Token;
+            await slots.WaitAsync(token);
+            Interlocked.Increment(ref item.Streams);
+            try{
+                long start=Boundary(index),end=Boundary(index+1);
+                using var file=target!=null?null:new FileStream(Chunk(index),resume?FileMode.OpenOrCreate:FileMode.Create,
+                    FileAccess.Write,FileShare.Read,65536,true);
+                if(file!=null){
+                    if(file.Length>end-start)file.SetLength(0);
+                    file.Position=file.Length;
+                }
+                long saved=target?.Saved(index)??file!.Length;
+                long offset=start+saved;
+                item.AddBytes(saved);
+                if(total>0 && offset==end)return;
+                using var res=index==0 && useFirst ? first : await Get(source,offset,end-1,token);
+                if(ranges){
+                    CheckRange(res,offset,end-1,total);
+                    if(tag!=null && tag!=Tag(res)) throw new InvalidDataException("The remote file changed");
+                }
+                using var input=await res.Content.ReadAsStreamAsync(token);
+                int capacity=target==null?65536:131072;
+                int pending=0;
+                var buffer=System.Buffers.ArrayPool<byte>.Shared.Rent(capacity);
+                try{
+                    using var idle=CancellationTokenSource.CreateLinkedTokenSource(token);
+                    while(true){
+                        int limit=rate();
+                        idle.CancelAfter(TimeSpan.FromSeconds(40));
+                        int size=capacity-pending;
+                        if(limit>0)size=Math.Min(size,Math.Clamp(limit*64,1024,65536));
+                        int n=await input.ReadAsync(buffer.AsMemory(pending,size),idle.Token);
+                        idle.CancelAfter(Timeout.Infinite);
+                        if(n==0)break;
+                        if(total>0 && n>end-offset-pending)throw new InvalidDataException("Oversized response");
+                        if(limit>0)await limiter.Wait(n,limit,token);
+                        if(inline){
+                            if(offset<header!.Length)
+                                buffer.AsSpan(0,Math.Min(n,header.Length-(int)offset)).CopyTo(header.AsSpan((int)offset));
+                            hash.AppendData(buffer,0,n);
+                        }
+                        pending+=n;
+                        if(target!=null){
+                            if(pending<capacity && offset+pending<end)continue;
+                            await target.Write(index,offset,buffer.AsMemory(0,pending),token);
+                        }else await file!.WriteAsync(buffer.AsMemory(0,pending),token);
+                        offset+=pending;
+                        item.AddBytes(pending);
+                        pending=0;
+                    }
+                    if(total>0 && offset!=end)throw new EndOfStreamException("Incomplete response");
+                    file?.Flush(true);
+                }finally{System.Buffers.ArrayPool<byte>.Shared.Return(buffer);}
+            } catch {cancel.Cancel();throw;}
+            finally{slots.Release();Interlocked.Decrement(ref item.Streams);}
+        }
+        string joined=direct?staging:count==1?Chunk(0):part+".assembling";
+        if(direct){
+            // Hash consecutive, finished ranges while later ones are still arriving.
+            // A single handle is shared, but no two tasks write the same offset.
+            var bounds=Enumerable.Range(0,count+1).Select(Boundary).ToArray();
+            using var target=new RangeFile(joined,item,bounds,resume);
+            var jobs=Enumerable.Range(0,count).Select(i=>DownloadPart(i,target)).ToArray();
+            var buffer=System.Buffers.ArrayPool<byte>.Shared.Rent(256*1024);
+            try{
+                for(int i=0;i<count;i++){
+                    await jobs[i];
+                    if(target.Saved(i)!=bounds[i+1]-bounds[i])throw new EndOfStreamException("Incomplete range");
+                    if(i==count-1)item.State="Checking";
+                    await target.AppendHash(hash,bounds[i],bounds[i+1],buffer,ct);
+                }
+                target.Flush();
+            }catch{
+                cancel.Cancel();
+                // Settle every pending write before recording offsets or closing the handle.
+                try{await Task.WhenAll(jobs);}catch(OperationCanceledException){}
+                finally{target.Save();}
+                throw;
+            }finally{System.Buffers.ArrayPool<byte>.Shared.Return(buffer);}
+        }else{
+            if(count==1)await DownloadPart(0,null);
+            else await Task.WhenAll(Enumerable.Range(0,count).Select(i=>DownloadPart(i,null)));
+            ct.ThrowIfCancellationRequested();
+            item.State="Checking";
+        }
+        if(inline){
+            if(item.Bytes==0)throw new InvalidDataException("Empty file");
+            CheckContent(header.AsSpan(0,(int)Math.Min(item.Bytes,512)));
+            item.Size=item.Bytes;
+        }else if(!direct){
+            await using var dest=count==1?null:new FileStream(joined,FileMode.Create,FileAccess.Write,FileShare.None,1,true);
+            long length=0;
+            var buffer=System.Buffers.ArrayPool<byte>.Shared.Rent(131072);
+            try{
+                for(int i=0;i<count;i++){
+                    await using var input=new FileStream(Chunk(i),FileMode.Open,FileAccess.Read,FileShare.Read,1,
+                        FileOptions.Asynchronous|FileOptions.SequentialScan);
+                    int n;
+                    while((n=await input.ReadAsync(buffer,ct))>0){
+                        if(length==0)CheckContent(buffer.AsSpan(0,n));
+                        hash.AppendData(buffer,0,n);
+                        if(dest!=null)await dest.WriteAsync(buffer.AsMemory(0,n),ct);
+                        length+=n;
+                    }
+                }
+            }finally{System.Buffers.ArrayPool<byte>.Shared.Return(buffer);}
+            if(length==0 || length!=total)throw new InvalidDataException("Wrong file length");
+            dest?.Flush(true);
+        }
+        string digest=Convert.ToHexStringLower(hash.GetHashAndReset());
+        if(direct)RangeFile.ClearMap(joined);
+        if(item.Sha256!=null && !StringComparer.OrdinalIgnoreCase.Equals(digest,item.Sha256)){
+            item.Validator=null;File.Delete(joined);
+            throw new InvalidDataException("SHA-256 mismatch");
+        }
+        item.Hash=digest;
+        Guard.Mark(joined);
+        ct.ThrowIfCancellationRequested();
+        File.Move(joined,output);
+        if(count>1 && !direct)for(int i=0;i<count;i++)File.Delete(Chunk(i));
+    }
+    public static void CheckContent(ReadOnlySpan<byte> bytes){
+        var prefix=Encoding.ASCII.GetString(bytes[..Math.Min(512,bytes.Length)]).TrimStart();
+        if(prefix.StartsWith("MZ",StringComparison.Ordinal) ||
+            Regex.IsMatch(prefix,@"^(?:<!doctype\s+html|<html|<script|@echo off|#!)",RegexOptions.IgnoreCase))
+            throw new InvalidDataException("Unexpected executable or web page");
+    }
+    public static async Task<bool> VerifyFile(string path,string expected,CancellationToken ct){
+        using var input=File.OpenRead(path);
+        var hash=Convert.ToHexString(await SHA256.HashDataAsync(input,ct));
+        return hash.Equals(expected,StringComparison.OrdinalIgnoreCase);
+    }
+}

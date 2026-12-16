@@ -1,0 +1,149 @@
+#if DEBUG
+using System.Drawing.Imaging;
+namespace Korvi;
+
+sealed partial class Window
+{
+    bool preview;
+    public static int TestView(string path){
+        Directory.CreateDirectory(path);
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+        void Log(string step)=>File.AppendAllText(Path.Combine(path,"trace.txt"),step+"\n");
+        Log("initializing");
+        try{
+            using var m=new Manager(Path.Combine(path,"db"),path,new Checks.Peer());
+            using var view=new Window(m,false){preview=true,StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)};
+            Log("constructed");view.tray.Visible=false;
+            view.Show();Application.DoEvents();Log("shown");view.Pump();view.Update();
+            void Capture(Control control,string name){
+                Log(name);control.Refresh();
+                using var bitmap=new Bitmap(control.Width,control.Height);
+                control.DrawToBitmap(bitmap,new Rectangle(Point.Empty,control.Size));
+                bitmap.Save(Path.Combine(path,name+".png"),ImageFormat.Png);
+            }
+            void Require(bool ok,string what){if(!ok)throw new Exception(what);}
+            Require(!view.timer.Enabled,"No timer when idle");
+            Capture(view,"empty");
+            m.Add(Guid.NewGuid().ToString(),"Distant Shores · Deluxe Edition",
+                [..Enumerable.Range(1,4).Select(i=>new Input($"Distant_Shores.part{i:000}.rar",["https://sample.test/file"]))]);
+            m.Add(Guid.NewGuid().ToString(),"Orbital Drift", [new("Orbital_Drift.zip",["https://sample.test/file"])]);
+            var items=m.List();
+            for(int i=0;i<items.Length;i++){
+                var item=items[i];
+                item.Size=2400L*1024*1024;
+                item.Bytes=(long)(item.Size*new double[]{0.687,0.325,0.114,0,1}[i]);
+                item.State=new[]{"Downloading","Downloading","Paused","Queued","Complete"}[i];
+                if(i<2){item.Speed=(i==0?19:11)*1024*1024;item.Streams=4;item.Stop=new();}
+            }
+            var random=new Random(977);
+            for(int i=0;i<60;i++){
+                double value=Math.Clamp(i*.075,.01,.78)+.15*Math.Sin(i*.41)+.09*Math.Cos(i*.16)+random.NextDouble()*.12;
+                view.chart.Sample((long)(Math.Max(0,value)*36*1024*1024),2,8);
+            }
+            view.Render();Capture(view,"active");
+            view.list.SetSelected(0,true);
+            view.list.SetSelected(1,true);
+            view.list.Update();
+            int top=view.list.TopIndex;
+            var dirty=new List<Rectangle>();
+            void Track(object? sender,InvalidateEventArgs e)=>dirty.Add(e.InvalidRect);
+            view.list.Invalidated+=Track;
+            view.Render();view.list.Update();
+            Require(dirty.Count==0,"An unchanged sample does not invalidate the list");
+            var before=items[0].Speed;
+            for(int i=0;i<12;i++){
+                dirty.Clear();
+                items[0].Speed=i%2==0?0:before;
+                items[0].Bytes+=12345;
+                view.Render();view.list.Update();
+                Require(dirty.Count==1 && dirty[0].Left>view.list.Width*.4 && dirty[0].Height<=view.list.ItemHeight,
+                    "Speed fluctuations repaint only the changed row statistics");
+                Require(view.list.SelectedItems.Count==2 && view.list.TopIndex==top,"Sampling leaves selection and scroll untouched");
+            }
+            view.list.Invalidated-=Track;
+            items[0].Torrent=true;items[0].State="Checking";items[0].Speed=0;items[0].CheckPercent=42;
+            view.Render();Capture(view,"scanning");
+            items[0].State="Downloading";items[0].CheckPercent=-1;items[0].Speed=before;
+            view.list.ClearSelected();view.Render();
+            Require(items.All(t=>Allowed(t,"delete") && Allowed(t,"remove")),"Delete available for every state");
+            view.BeginInvoke(()=>{
+                var dialog=Application.OpenForms.Cast<Form>().Single(f=>f.Text=="Delete 5 downloads?");
+                Require(dialog.AcceptButton?.DialogResult==DialogResult.Cancel,"Safe default for delete");
+                Capture(dialog,"delete");
+                dialog.DialogResult=DialogResult.Cancel;
+            });
+            Require(!view.ConfirmRemoval(items,true) && m.List().Length==5,"Cancel preserves selection");
+            view.filters[3].PerformClick();
+            Require(view.list.Items.Count==1,"Paused filter");
+            view.filters[0].PerformClick();view.search.Text="orbital";
+            Require(view.list.Items.Count==1,"Search by title");
+            view.search.Clear();view.Size=view.MinimumSize;view.Render();Capture(view,"compact");
+            using(var prompt=view.CloseSheet(out var remember)){
+                prompt.StartPosition=FormStartPosition.Manual;prompt.Location=new(-5000,-5000);prompt.Show();
+                remember.Checked=true;Capture(prompt,"close");
+                Require(ResolveClose(DialogResult.Yes)==CloseAction.Tray && ResolveClose(DialogResult.No)==CloseAction.Exit &&
+                    ResolveClose(DialogResult.Cancel)==CloseAction.Ask,"Close actions");
+            }
+            foreach(var t in items){t.State="Paused";t.Stop?.Dispose();t.Stop=null;}
+            view.modes[2].PerformClick();Require(m.Settings.Gaming,"Gaming mode");
+            view.BeginInvoke(()=>{
+                var form=Application.OpenForms.Cast<Form>().First(f=>f.Text=="Settings");
+                var target=form.Controls.OfType<TextBox>().Single(t=>t.AccessibleName=="Download location");
+                Require(target.ReadOnly && target.Text==m.Downloads,"Current download location");
+                target.Text=Path.Combine(path,"another root");
+                form.Controls.OfType<ActionButton>().Single(b=>b.Text=="Default").PerformClick();
+                Require(target.Text==m.DefaultDownloads,"Reset to default downloads folder");
+                Require(form.Controls.OfType<ActionButton>().Any(b=>b.Text=="Choose"),"Folder picker");
+                var checkbox=form.Controls.OfType<CheckBox>().Single(c=>c.Text.Contains("Online-Fix"));
+                Require(!checkbox.Checked,"Online-Fix extraction is an independent opt-in");
+                checkbox.Checked=true;
+                // Use an example path for public screenshots. Cancel never writes this setting.
+                target.Text=@"D:\Downloads\Korvi";
+                checkbox.Checked=false;
+                Capture(form,"settings");
+                checkbox.Checked=true;form.DialogResult=DialogResult.Cancel;
+            });
+            Log("settings click");view.settings.PerformClick();
+            Require(!m.Settings.ExtractOnlineFix,"Cancelling Settings keeps extraction disabled");
+            var newRoot=Path.Combine(path,"New downloads");
+            void SelectFolder(string folder,DialogResult result){
+                view.BeginInvoke(()=>{
+                    var form=Application.OpenForms.Cast<Form>().Single(f=>f.Text=="Settings");
+                    form.Controls.OfType<TextBox>().Single(t=>t.AccessibleName=="Download location").Text=folder;
+                    form.Controls.OfType<CheckBox>().Single(c=>c.Text.Contains("Online-Fix")).Checked=true;
+                    form.DialogResult=result;
+                });
+                view.settings.PerformClick();
+            }
+            SelectFolder(newRoot,DialogResult.Cancel);
+            Require(m.Downloads==path,"Cancel leaves the download location unchanged");
+            SelectFolder(newRoot,DialogResult.OK);
+            Require(m.Downloads==newRoot && Directory.Exists(newRoot),"Save settings applies new download location");
+            Require(m.Settings.ExtractOnlineFix && !m.Settings.Extract,"Checkbox saves independently of ordinary extraction");
+            Require(m.Folder(items[0])==Path.Combine(path,items[0].FolderName!),"Existing row keeps its folder");
+            view.modes[1].PerformClick();Require(m.Settings.Mode==DownloadMode.FullSpeed,"Full speed");
+            // Exercise the real multi-selection command, including its async continuation.
+            view.Render();
+            for(int i=0;i<view.list.Items.Count;i++)view.list.SetSelected(i,true);
+            view.BeginInvoke(()=>{
+                var dialog=Application.OpenForms.Cast<Form>().Single(f=>f.Text=="Delete 5 downloads?");
+                dialog.Controls.OfType<ActionButton>().Single(b=>b.DialogResult==DialogResult.OK).PerformClick();
+            });
+            view.Execute(items[0],"delete");
+            var deadline=DateTime.UtcNow.AddSeconds(5);
+            while(view.list.Items.Count>0 && DateTime.UtcNow<deadline){
+                Application.DoEvents();
+                Thread.Sleep(10);
+            }
+            Require(m.List().Length==0 && view.list.Items.Count==0,"Confirmed batch disappears from queue and dashboard");
+            m.Configure(m.Settings with{OnClose=CloseAction.Tray});
+            view.Close();Require(!view.Visible && !view.IsDisposed,"Tray action");
+            view.Reveal();
+            m.Configure(m.Settings with{OnClose=CloseAction.Exit});
+            view.Close();Require(view.IsDisposed,"Exit action");
+            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS window layouts, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
+            return 0;
+        }catch(Exception ex){File.WriteAllText(Path.Combine(path,"visual.txt"),ex.ToString());return 1;}
+    }
+}
+#endif

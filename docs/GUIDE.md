@@ -1,0 +1,229 @@
+# Korvi 1.0 user guide
+
+[Quick start and example](../README.md) · [Français](LIS-MOI.txt) · [العربية](README.txt) · [Release files](https://github.com/MIMOMODE/korvi/releases/tag/v1.0)
+
+Use the popup for page extraction and the Windows app for downloads. For JDownloader, install only the extension and follow [JDownloader and recovery](#jdownloader-and-recovery).
+
+| I want to… | Go to |
+| --- | --- |
+| Check the ZIP or setup before opening it | [Verify a download](#verify-a-download) |
+| Choose a folder, limit speed or schedule downloads | [Performance and window behavior](#performance-and-window-behavior) |
+| Pause, resume or delete files | [Download controls](#download-controls) |
+| Select languages, recover missing parts or queue several pages | [Choose files](#choose-files-and-extract) · [Queue and game details](#queue-and-game-details) |
+| Understand automatic matching and archive extraction | [Torrents](#dodi-online-fix-and-torrents) · [Extraction](#extract-an-online-fix-game-and-apply-its-repair) |
+| Track speed and time remaining in JDownloader | [Live JDownloader progress](#live-jdownloader-progress) |
+| Review data access, update or uninstall | [Permissions](#permissions-and-privacy) · [Updates](#updates) · [Uninstall](#remove-or-upgrade-the-windows-app) |
+
+> [!WARNING]
+> Use only files you have permission to download. Peers can see your IP and receive data. With Korvi Manager, **Auto-start torrents** is enabled by default for eligible DODI and Online-Fix pages. Turn it off before adding a page if you want to review first. Keep security software on. If Windows blocks a file, leave it in quarantine. A matching hash alone cannot tell you whether a third-party file is safe.
+
+## Verify a download
+
+On the [1.0 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.0), pick the suite, extension or installer. Download its matching `.sha256` and `.sig` files to the same folder. Keep the original filenames.
+
+For a quick integrity check, open PowerShell in the download folder and compare the full SHA-256 value with the one in the checksum file. The suite example uses these commands.
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Suite-v1.0.zip"
+Get-Content -LiteralPath ".\Korvi-Suite-v1.0.zip.sha256"
+```
+
+To verify the publisher’s project signature as well, use Node.js 22.15+ and a trusted copy of the source with the project public key. From that checkout, point the command to your downloaded ZIP or EXE. This check reads the file without running it.
+
+```powershell
+npm run verify:download -- "$HOME\Downloads\Korvi-Suite-v1.0.zip"
+```
+
+Look for **Verified project signature and SHA-256**. If either check fails, stop and check the filename, version and source of all three files. The project signature covers the release file. It does not cover content retrieved from third-party hosts.
+
+## Install the Windows suite
+
+1. Extract `Korvi-Suite-v1.0.zip` to a permanent folder. Use a trusted copy and verify its signature before running the installer. The project supplies detached signatures. Windows may show an unknown publisher because the EXE lacks Authenticode signing.
+2. On Windows x64, run `Korvi-Manager-v1.0-setup.exe` once and confirm the per-user install. This copies the self-contained manager to `%LOCALAPPDATA%\Korvi\bin` and registers a native messaging host under HKCU for Chrome, Edge and Chromium. No .NET installation or administrator access is needed. Skip this step for JDownloader.
+3. Open `chrome://extensions` or `edge://extensions`, enable Developer mode and choose **Load unpacked**. Select the **extension** subfolder. Developers can instead load this repository's root after `npm run build`. Disable old copies first, refresh existing game tabs, and check settings. The new fixed ID is `dnibkfmeiinplijgbpdinhdippkhefli`. A previous unpacked build may have a different ID and separate storage.
+4. Select **Settings → Download manager**. Use **Open Korvi Manager** to check the connection. Sending files starts the installed app automatically. With Korvi Manager, **Auto-start torrents** is on by default for new DODI and Online-Fix articles. Peer transfers expose your IP address and can upload data. **Auto-start selected files** controls complete archive batches separately. A Chrome extension alone cannot install the Windows executable.
+
+## Performance and window behavior
+
+Select a mode in the dashboard or the tray menu. The choice survives restart. All modes respect scheduled hours.
+
+To change the download location, open **Settings → Download location → Choose**, pick a writable folder and select **Save settings**. **Default** restores the original location. This applies to new batches from both the extension and the desktop. Existing files and partial transfers keep their original paths, even after restart. JDownloader uses its own settings.
+
+| Mode | What changes |
+| --- | --- |
+| Balanced | Uses the file count, connections and optional rate cap in Settings. The defaults are 3 files and 4 streams per file. |
+| Full speed | Removes the app rate cap and allows at least 4 simultaneous files and up to 16 streams per new HTTP file, 160 peers per torrent and 256 peers in total. Real throughput depends on the server, disk, network and available ranges. |
+| Gaming | Uses the lower of the configured gaming rate (1 MiB/s by default) and any existing Balanced cap. It starts one file with one stream, lowers the app priority, limits torrent uploads, mutes manager alerts and postpones new extraction. |
+
+For a new large HTTP download, select **Full speed** before starting. When the server supports ranges, the manager writes them directly into one temporary file and verifies them in order as they arrive. It records flushed offsets about every eight seconds and on interruption. Older partial downloads keep their original layout until they finish.
+
+The stream settings are upper limits. For new HTTP downloads the first response carries data. Files up to 24 MiB use one stream and compute SHA-256 while writing. Larger range-capable files scale up with size, so adding more connections won't necessarily make one download faster. See the [measured results](BENCHMARKS.md).
+
+When switching, eligible active ranged transfers are requeued and continue from saved pieces. Existing non-resumable transfers can finish under the shared rate limit. Ongoing extraction can finish. Tune the gaming cap to leave bandwidth for your game. No fixed cap guarantees latency on every connection.
+
+### Example settings for a second drive
+
+1. Click the gear in the Windows app and select **Choose** under **Download location**.
+2. Pick a writable folder such as `D:\Downloads\Korvi` and select **Save settings**.
+3. Reopen Settings to check the saved path. Add a new batch named `Distant Shores`. Its folder icon opens `D:\Downloads\Korvi\Distant Shores` if that name is available.
+4. To limit downloads to the night, set **Start hour (local)** to `22` and **End hour** to `7`. Reset both to `0` to download all day.
+
+![Download location, bandwidth, daily hours, close behavior and extraction options in Windows Settings](manager-settings.png)
+
+### Keep the queue running
+
+![Close prompt with Exit app, Minimize to tray and Don’t ask again](close.png)
+
+Close the window to choose between **Minimize to tray** and **Exit app**. **Don’t ask again** remembers the choice under **Settings → When closing the window**. The title bar minimize button sends the window to the taskbar. **Exit manager** in the tray always quits the app.
+
+Search by title or filename with Ctrl+F. Ctrl+N adds a transfer. Open a row’s game folder with the folder icon. Select one or more rows and press **Delete**, or choose **Delete download and files…** from the right-click or three-dot menu. After confirmation, the manager stops the selection, waits for open writes, then permanently deletes the selected downloads and partial files. Already extracted copies stay on disk. **Remove from list…** leaves files on disk. **Cancel download** keeps the row and data for Retry. The extension refreshes progress on its next sync and retains the extraction links.
+
+## Download controls
+
+![Korvi Manager showing example data for two active files and a paused part](manager.png)
+
+- **Queue** shows the current manager's batch progress. Use the desktop window for individual files, the speed chart, ETA, details and torrent approval. Choose **Minimize to tray** to keep working in the background.
+- Desktop **Settings** control 1–12 simultaneous jobs, 1–16 HTTP connections per file, a shared KiB/s target, daily local start/end hours, notifications and automatic extraction. Equal hours allow all day. An end before the start crosses midnight. The engine uses fewer connections for small files or servers without range support. Limits apply to payload traffic and may fluctuate.
+- By default, files are in `%USERPROFILE%\Downloads\Korvi\<game title>`. Batches with the same title receive numbered suffixes. Older batches retain their original locations so partial files remain resumable. Cancel retains partial data for Retry. Remove drops a queue entry and leaves its files on disk. Balanced and older multipart transfers can need twice the file size during assembly. The Full speed direct path needs space for one copy plus a small checkpoint. Unpacking needs additional space.
+- The queue and settings persist under `%LOCALAPPDATA%\Korvi\data`. Windows DPAPI protects the stored queue, including signed URLs, for the current user. Downloaded files and cached torrent metadata are ordinary files. Enable **Start at Windows sign-in** in desktop Settings for automatic launch at Windows sign-in. Otherwise reopen the manager. A server must support ranges and provide a matching validator or expected hash for byte-level resume. Other transfers restart from zero.
+- For an expired supported link, the extension attempts renewal and matched FileKeeper or DataNodes mirrors. Keep the browser running for link renewal. Direct transfers can continue independently. Some hosts require manual checks, and missing parts cannot be recreated.
+- SHA-256 is calculated on HTTP completion and checked when an expected digest is available. In **Add download** you can enter a digest from a trusted source. **Extract other archives** supports unencrypted ZIP, RAR and 7z archives after the batch completes. It writes to a separate `.contents` folder. Keep all volumes together. The manager never launches downloaded programs.
+
+## DODI, Online-Fix and torrents
+
+With **Korvi Manager** selected, paste a new article, use its page button or add it to the queue. **Auto-start torrents** sends a single matching torrent or magnet to the manager automatically. Disable this setting to wait for **Start in Korvi Manager**. That button starts a matching torrent directly after the manager validates it. DODI prioritizes a single torrent file, then a magnet or a complete set of archives. Online-Fix reads the public torrent directory and ignores the separate repair directory. The selected torrent can still include a repair archive. When the article specifies a game version or build and there are versioned torrent files, the extension requires an exact match. The manager checks the torrent name, members and identity before starting the payload. Peers see your IP address and may receive data from you.
+
+If a public Online-Fix directory torrent is still slow after 20 seconds, the manager can use matching Pixeldrain files listed by Online-Fix Hosters. A **Web mirror** label indicates recent mirror activity. This uses the same transfer, file layout, pause controls and piece hashes. The manager skips private torrents, incomplete or ambiguous mirror lists and entries marked dangerous. Availability and host limits still apply.
+
+### Extract an Online-Fix game and apply its repair
+
+In Korvi Manager open **Settings**, enable **Extract Online-Fix games and apply Fix Repair** and select **Save settings**. This switch defaults to off, independent of **Extract other archives**. It applies to eligible completed downloads still in the queue as well as new downloads. Gaming mode defers new extractions.
+
+The manager uses the standard Online-Fix archive password automatically. For encrypted multipart RARs install WinRAR in the standard Windows Program Files folder so the manager can use its UnRAR reader. It reads self-extracting volumes as data only when the archive format is supported. The manager stages one main archive set and its matching repair, if present, before publishing a new **Game** folder under the transfer’s folder. Matching files are replaced only in this fresh copy. The original archives remain available. No program from the archive runs. Hash checks do not establish software safety.
+
+If Windows blocks a repair file or the final integrity check fails, leave the file in quarantine. The manager blocks another extraction attempt after a repair verification failure. Inspect **Attention** and the transfer details.
+
+If **Game** already exists, move it before choosing **Retry extraction** from the row menu. For other failures, check Details, the available disk space and the downloaded volumes. **Attention** lists failed extractions. Keep enough free space for both the archives and the extracted game.
+
+### Host checks and matching rules
+
+For Online-Fix pages such as DayZ (DayZavr), use the updated Windows manager and extension together. The torrent button can lead through an Online-Fix countdown to a public MEGA folder. The native host waits for the countdown, retrieves a single torrent and checks its integrity and multipart client name. The extension receives the verified magnet. The share key stays out of Chrome history and saved transfer requests. The manager uses its list of public trackers for this route. Passwords, challenges, multiple targets and unknown formats stop automatic resolution. A self-extracting first volume can be an executable. The manager never runs it. A matching hash does not certify that an installer is safe.
+
+Keep the small Zovo countdown window visible. The extension follows the publisher’s Visit link, checks the resulting host page and tries alternatives. In Auto-start mode it can request the public **Free Download** step for a matching Up-4ever torrent. A filename on a form alone cannot start a download.
+
+Auto-start can search Torrents CSV using the game title and DODI label. It checks the host filename when available. If a countdown has no usable destination, the DODI share heading must agree with the numbered game article. Only one matching public info hash can qualify. The manager retrieves metadata by hash from iTorrents or requests it from peers if the cache is unavailable. It checks the hash, full name, exact byte count, visibility and file list before downloading. It uses a limited set of public trackers for these magnets. These checks cannot authenticate the publisher or certify an installer. The extension shows **Magnet · Torrents CSV** on matching rows.
+
+The matcher keeps sequels, years and subtitles distinct and rejects conflicting versions, ambiguous hashes and incomplete results. If a separate update link explains a newer headline version, the queue displays the base repack version when known and omits the patch version otherwise. The patch is excluded. For a selective release, the manager checks the mandatory archives plus the smallest language pack against the published minimum and compares all optional filenames before starting the full torrent. Matching metadata alone cannot establish the exact build or included DLC.
+
+A FileKeeper link can end in `.torrent` and still lead to an HTML countdown. The manager keeps the session in memory for that request, checks the advertised filename and fetches the signed file without sending the session to the file server. Retry reopens the original host page. A password or CAPTCHA stops the request. If a previous transfer is waiting in **Review**, extracting the same article again can reuse the row and folder. The manager checks the cached torrent against the new request before starting. A mismatch leaves the pending transfer untouched.
+
+An audio list on a DODI article describes supported languages. If the post omits specific pack filenames, the catalog match requires matching release tags and a compatible minimum size. Only listed languages qualify. Some voices may be integrated into the main archive, so the torrent can have fewer individual voice packs.
+
+On NTFS, the manager creates sparse partial files for large DODI data archives and Online-Fix `-OFME` archives, including multipart RAR files. Early pieces can land near the end of a file without reserving the entire gap. Explorer may display a large logical size while the value under **Properties → Size on disk** remains small. Completing a transfer still requires space for all the files.
+
+Some older catalog torrents end with a small web shortcut sharing the installer’s last piece. For a verified, flat DODI archive and installer layout the manager marks that file as skipped before starting, redirects overlapping bytes into an inert cache file and removes it when the transfer stops. Other shortcut layouts are rejected.
+
+If the catalog has no unambiguous match and a host needs verification, open the matching torrent page from the result and complete the host’s check. Keep that page open. For the first 15 minutes after starting the current job, Auto-start can detect a newly loaded matching host page and look for a single visible torrent link. **Retry** checks open pages and the saved destinations without repeating resolved countdowns. Restarting the browser or opening another job ends this automatic follow-up. A blocked, deleted or ambiguous file may remain unavailable.
+
+When a supported page advertises the exact torrent filename, choose **Open and collect torrent**. Allow the optional Chrome downloads permission to collect attachments. Complete any verification on the host. Leave Chrome’s download destination at the Windows profile’s default Downloads folder and keep the original filename. For 15 minutes the extension can match a newly completed download by source, filename and time. The updated manager checks size, modification time, torrent identity, members and title before queuing it. It preserves the original file. A different download folder, a renamed file, missing origin information or denied permission may require **Open torrent**. The extension cannot solve a CAPTCHA.
+
+Local files opened with **Open torrent**, FitGirl torrents and restored jobs retain the existing review flow. Turn off **Auto-start torrents** to choose when to send fresh article torrents. File and piece checks cannot establish publisher identity or rule out malware. Scan downloads before opening anything. Use only authorized files.
+
+## Remove or upgrade the Windows app
+
+Exit from the tray before installing a newer manager. To unregister the integration, run `& "$env:LOCALAPPDATA\Korvi\bin\Korvi.Manager.exe" --unregister` in PowerShell after exiting. Remove the extension through the browser. The app directory, library and downloads remain until you remove them. Back up anything you want to keep.
+
+## Choose files and extract
+
+- In **Settings → Game languages**, choose one or more packs or use the browser language. An empty selection includes all languages. **Include optional files** is on by default. Settings apply to new extractions. Interface language is independent from game language.
+- Click **Download with Korvi** near the download mirrors on a supported game page. Alternatively, open the toolbar popup to use the detected page, paste a game URL or enter a full FitGirl list or single FuckingFast part.
+- Recognized language and optional files follow the saved preferences. Unknown files remain selected. An explicitly requested single part is always included. File selection relies on filenames and cannot split a language embedded in a larger archive.
+- The extension reads the available lists and resolves selected files. It checks FileKeeper and then DataNodes for matching files when needed. Manual backup lists must belong to the same edition. Host limits, countdowns and human verification still apply.
+- Search or filter the results. The header checkbox controls visible rows. Click **Retry** after selecting skipped files or completing a host check. Use **Refresh links** if signed links have expired.
+- Select a format to copy, export or send. Direct mode requires every selected link. Partial and host-page formats are explicit choices. A continuous number sequence cannot prove the last volume exists or verify archive integrity.
+
+## Queue and game details
+
+Open **Queue**, paste one game page per line and click **Add to queue**. The queue normalizes and deduplicates URLs. A batch that would exceed 40 entries is rejected in full. Remove finished items to free space. Clicking the page button on another game while extraction is running adds it to the queue.
+
+- Games are processed one at a time through extraction and optional submission. The selected manager controls simultaneous downloads after handoff. New matching DODI and Online-Fix torrents start by default in Korvi Manager. For archives or JDownloader, enable **Auto-start selected files** before adding a batch for unattended submission.
+- Use ↑ to run a waiting game next. Pausing the queue takes effect after the current game. Pausing an extraction stops that job and holds the line. Review incomplete items with **View**. After an interruption, resume the remaining queue and review any uncertain submission before resending.
+- The queue persists independently of history until entries are removed. Recent results can be reopened during the current session. Older or expired results require fresh extraction. Saved game information includes the cover URL, version, repack number and article posting date when available. The date refers to the article publication.
+- Motion follows the system’s reduced-motion setting. Host countdowns and JDownloader connection retries show remaining time when known.
+
+## Live JDownloader progress
+
+Local Click’n’Load remains available without an account. Its acknowledgment confirms receipt only. For actual package progress use the [MyJDownloader API](https://my.jdownloader.org/developers/).
+
+1. Sign in to MyJDownloader in the JDownloader desktop app and keep the device online.
+2. Open **Settings → JDownloader tracking** in the extension, sign in there and select the device. A single device is selected automatically. Confirm the device before turning on **Auto-start selected files**.
+3. Submit a new selection. The extension sends an encrypted add-links request with a unique package marker. It reads the package’s downloaded bytes, total size, speed and reported ETA from JDownloader. **Queue** shows transfers from this browser session. Renaming the package or removing its marker can prevent matching. Unknown ETA and offline devices are shown explicitly.
+4. Sign in again after restarting the browser or if the session expires. **Use local mode** disconnects the extension and clears the session’s monitor. Changing devices or disconnecting does not cancel existing JDownloader downloads.
+
+The extension checks active packages about every five seconds while the popup is open and about every 30 seconds in the background. Browser scheduling can delay checks. **Settings → Desktop notifications** has independent switches for extraction and download events. Connected mode reports observed activity. Local mode reports an accepted start request. Desktop alerts depend on browser and OS permissions.
+
+## JDownloader and recovery
+
+**Start in JDownloader** requests immediate download through the selected service. It does not run an installer. Enable **Auto-start selected files** to send a complete selection automatically. A missing pack, unresolved part, gap, warning, selection change or previously submitted job prevents automatic sending.
+
+In local mode, if JDownloader is closed, the popup shows a reminder and the badge reads **JD**. The worker retries the local connection until it succeeds or you cancel. A transfer with an uncertain response is never retried automatically. Check LinkGrabber and Downloads before sending again. JDownloader may request confirmation.
+
+One extraction runs at a time. Close the popup freely and reopen it to check progress. Pause and resume reuse resolved links during the current browser session. If the worker is interrupted, reopen the popup and resume. After a browser restart, use **History → Reopen** to retrieve fresh links with your previous choices. Reopened jobs always wait for a manual send. Paste entries require their full URL again after the key leaves the session.
+
+## Updates
+
+The updater handles signed stable extension releases only. Install Windows manager updates manually. Choose **Settings → Check for updates**. A newer release opens a small installation window after confirmation. Choose the extracted extension folder when requested. Keep the installation window open until the extension reloads. Folder access can be reused while permission lasts.
+
+The updater requires a detached ECDSA P-256 signature over the ZIP, verified with the installed public key. It also checks GitHub’s asset digest, the file inventory and the installed files. Changes to managed files or checked manifest permissions stop the update. It writes the manifest last and attempts to restore files on failure. A missing or invalid signature blocks installation. Independent verification applies to in-app updates from this version onward. The first installation must come from a trusted source. For a development checkout use Git to manage updates.
+
+## Permissions and privacy
+
+| Access | Purpose |
+| --- | --- |
+| Native messaging | Exchange validated transfers and status with the Windows app. |
+| FitGirl, its paste domain, DODI and Online-Fix | Show a button on supported articles, read the page and decrypt lists locally. |
+| uploads.online-fix.me and zovo.to | Read public torrent indexes on HTTPS port 2053 and follow supported countdowns. |
+| hosters.online-fix.me and pixeldrain.com | The desktop app can request a public mirror listing and byte ranges for a slow Online-Fix torrent. No browser session or API key is sent. |
+| torrents-csv.com | Search by game title and DODI label on eligible automatic extractions. No host URL, login or cookies are sent to the catalog. The desktop sends the public info hash to itorrents.net. |
+| SwiftUploads, Up-4ever and FileCrypt | Read public host pages and check matching open pages for a visible torrent after verification. |
+| declarativeNetRequest | A temporary rule blocks navigation away from Zovo in the extension’s countdown tab. It is removed with the helper. |
+| FuckingFast, FileKeeper and DataNodes | Resolve links and inspect redirects belonging to the extension. A matching open tab can be used after verification. |
+| MyJDownloader API | Optional sign-in and encrypted device requests. The device receives the selected links and package name. The password is used in memory for login. Session keys and transfer stats stay in browser session storage. |
+| Notifications and alarms | Show desktop events and check active transfers while the popup is closed. |
+| Cover images | Load HTTPS images from supported cover hosts without a referrer. Image hosts receive normal network requests when covers appear. |
+| Localhost | Contact JDownloader at `127.0.0.1:9666`. |
+| GitHub API and release assets | Check and download releases on request. |
+| Local storage and the approved directory | Save preferences, history, the update folder handle and a temporary update flag. |
+| Downloads, optional | Match a recent DataNodes download on request, or a new torrent attachment for an opted-in host. The local torrent request includes a filename, size and timestamp. It excludes the download path and signed host URL. |
+
+The current job, paste keys and resolved links use browser session storage. Remove queue entries separately if you want to remove saved queue metadata. History keeps up to 20 distinct sources on this device with titles, timestamps, counts, status, pack choices and up to 250 manual filename changes per job. It omits paste keys, manual mirror URLs and signed links. Remove individual entries or clear all under **History**. Turning off history prompts to clear existing entries. Clearing history leaves the current session visible until you select **New extraction**.
+
+Use the extension only for files you are authorized to download. This project is independent of the hosting services and JDownloader.
+
+## Development
+
+For the extension use Node.js 22.15 or newer. The extension tests work offline.
+
+```sh
+npm run build
+npm run check
+```
+
+For the Windows app use the .NET 10 SDK, NuGet and PowerShell 7. Run `dotnet restore desktop/Korvi.Manager.csproj --locked-mode` and `npm run desktop:test`. Build the complete unsigned kit with `pwsh -NoProfile -File scripts/suite.ps1 -Unsigned`. Maintainers can run `npm run suite` to build and verify the signed kit.
+
+Use `npm run sign` with PowerShell 7 and the maintainer’s Windows signing profile to build and sign a release. Run `npm run verify` to check it. Never commit or distribute signing secrets.
+
+The build generates `release-files.json`, a reproducible ZIP and its SHA-256 file in `dist/`. The check validates the inventory and runs the offline tests.
+
+| Path | Contents |
+| --- | --- |
+| `manifest.json`, `index.html`, `_locales/`, `assets/` | Toolbar entry point, translations and local artwork |
+| `engine/`, `desktop/`, `native-messaging/` | Transfer engine, Windows UI and isolated browser bridge |
+| `src/page.js` | Isolated game-page button |
+| `src/launch.js` | Background jobs, checkpoints, history and browser integration |
+| `src/core/` | Preferences, extraction, local decryption, host resolvers and JDownloader |
+| `src/ui/`, `src/update/` | Popup, release verification, installation and recovery |
+| `src/vendor/dom.js` | Local LinkeDOM 0.18.12 worker build and license notices for inert HTML parsing |
+| `tests/`, `scripts/`, `docs/` | Offline tests, release tooling and user guides |
+
+See [Test results and remaining checks](TESTING.md) and [Publishing a release](RELEASING.md) for the update contract and validation steps.

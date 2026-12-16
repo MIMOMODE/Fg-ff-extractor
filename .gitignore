@@ -1,0 +1,17 @@
+dist/
+node_modules/
+*.zip
+*.log
+.env*
+*.pem
+*.key
+*.dpapi
+*.crx
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+**/bin/
+**/obj/
+*.user

@@ -1,0 +1,56 @@
+# Release history
+
+## 1.0 · Windows x64 and browser extension
+
+[Download the release](https://github.com/MIMOMODE/korvi/releases/tag/v1.0) · [Setup and first download](README.md) · [Release notes](docs/RELEASE-1.0.md)
+
+The first Korvi release includes the browser extension and Korvi Manager for Windows. Install the matching pair manually.
+
+### Transfer reliability and extraction
+
+- Repaint only changed download rows, keep rate and size in fixed positions and show torrent checking separately from received bytes.
+- Add an independent Online-Fix extraction setting. Unpack the completed game and overlay a matching Fix Repair inside a new staged folder.
+- Allow up to 16 HTTP streams per large file and 160 peers per torrent in Full speed. Slow public Online-Fix torrents can use matching, piece-verified Pixeldrain mirrors.
+- Check hexadecimal revisions on Online-Fix releases such as Windrose. Reconnect when the manager closes between requests and avoid duplicating a submission after a lost reply.
+- Recognize Online-Fix torrent buttons that lead through a countdown to a public MEGA folder. Check the shared client, archive sequence and torrent identity before sending a magnet to Korvi Manager. Skip the separate launcher button.
+- Match English and Russian Online-Fix game versions, including numeric releases and build numbers. Avoid labeling DODI base torrents with separately linked patches when no base version is published. Limit NTFS allocation for new large Online-Fix archive partials.
+- Start a single matching torrent or magnet automatically for new DODI and Online-Fix requests in Korvi Manager. The new **Auto-start torrents** setting is on by default and independent of archive submission. Reuse a matching pending row after validating its saved metadata. Keep local imports and restored jobs under manual control.
+- Resolve FileKeeper torrent pages using an isolated cookie session and the host’s countdown. Check the returned torrent name and use validated public trackers. Match audio-only selective repack descriptions with their release tags.
+- Create sparse NTFS partial files for large DODI catalog data archives so out-of-order writes only allocate the pieces received.
+- Recover DODI releases with unavailable destinations using numbered share titles and unique metadata matches. Verify selective pack lists and minimum sizes, separate base versions from patch links and exclude small trailing web shortcuts from supported catalog transfers.
+- Match DODI host filenames with or without a dash before the label. Preserve subtitles and sequel numbers, reject conflicting versions and ambiguous catalog results, and recognize numbered `.doi` data files.
+- Use a public magnet fallback for DODI when the advertised torrent name, article title and repack size match one catalog result. Verify the actual info hash and metadata before starting. Recognize numbered DODI data archives.
+- Collect matching browser torrent attachments for the current DODI job after host verification. The Windows manager checks the metadata and preserves the original file.
+- Follow DODI’s Zovo countdowns and try supported torrent hosts. Show the real destination when verification is required. Auto-start can pick up a released link on the matching host page. Retry reuses resolved host pages.
+- Prefer a single torrent on DODI and fall back to complete archives. Test the extension’s actual native request against the Windows manager and a local seeder.
+- Delete active, paused or finished selections directly with Delete. A separate action keeps files on disk. Fixed the exception when removing multiple rows.
+- Full speed now writes parallel HTTP ranges into one temporary file and verifies completed ranges while later ones arrive.
+- Resolve public Online-Fix torrent directories and standard DODI redirects for automatic transfers. The Windows manager checks the article, torrent identity and members before starting the payload. Local imports still require review.
+- Rebuilt the desktop dashboard with a live graph, filters, search, multiselect, game folders and per-file actions.
+- Added Balanced, Full speed and Gaming modes and a saved close preference. The tray menu still offers an explicit exit.
+- Reduced idle work, reused buffers, avoided copying single-stream payloads and batched queue writes.
+- Refreshed the desktop queue on popup open and cleared deleted or cancelled transfers without losing extracted URLs.
+
+### Windows manager and browser integration
+
+- Added a self-contained Windows x64 download manager, per-user native messaging installer, automatic startup on send and an optional JDownloader destination.
+- Added parallel HTTP ranges, queue recovery, mirror fallback, renewed links, checksums, schedules, bandwidth controls, progress graphs, opt-in archive extraction and desktop alerts.
+- Added article parsing for DODI and Online-Fix, review of intermediary links and consent before peer transfers. No downloaded software runs automatically.
+- The extension now has a fixed identifier. Load Korvi manually and recheck settings. The suite and setup use detached project signatures.
+
+### Signed updates and progress tracking
+
+- Process a persistent queue of game pages sequentially with pause, reorder and recovery controls.
+- Track newly submitted packages through MyJDownloader with real byte counts, speed and ETA. Local Click’n’Load remains available.
+- Display cover artwork, version, repack number and posting date when available.
+- Add configurable desktop alerts, animated controls, wait countdowns and reduced-motion support.
+- Require signed GitHub update archives with a pinned verification key. A one-time manual reload is required for the new permissions.
+
+### Browser interface and selection
+
+- Start extraction from a supported FitGirl article and monitor it in the toolbar popup.
+- Choose game languages and optional files once. Review the selection before manual transfer.
+- Continue in the background, resume interrupted jobs and reopen up to 20 local history entries with fresh links.
+- Use light, dark or system appearance with English, French and Arabic interfaces.
+- Keep update installation in a compact window and use the existing manifest permissions.
+- Require Chrome 127 or a compatible Chromium browser for opening the popup from a game page.

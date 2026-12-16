@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "Korvi",
+  "version": "1.0",
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "permissions": [
+    "scripting",
+    "webRequest",
+    "declarativeNetRequest",
+    "storage",
+    "notifications",
+    "alarms",
+    "nativeMessaging"
+  ],
+  "optional_permissions": [
+    "downloads"
+  ],
+  "default_locale": "en",
+  "description": "__MSG_description__",
+  "action": {
+    "default_title": "Korvi",
+    "default_popup": "index.html"
+  },
+  "background": {
+    "service_worker": "src/launch.js",
+    "type": "module"
+  },
+  "host_permissions": [
+    "https://fitgirl-repacks.site/*",
+    "https://paste.fitgirl-repacks.site/*",
+    "https://fuckingfast.co/*",
+    "https://filekeeper.net/*",
+    "https://datanodes.to/*",
+    "http://127.0.0.1/*",
+    "https://api.github.com/*",
+    "https://release-assets.githubusercontent.com/*",
+    "https://api.jdownloader.org/*",
+    "https://dodi-repacks.site/*",
+    "https://online-fix.me/*",
+    "https://uploads.online-fix.me/*",
+    "https://zovo.to/*",
+    "https://torrents-csv.com/*",
+    "https://www.swiftuploads.com/*",
+    "https://www.up-4ever.net/*",
+    "https://www.filecrypt.cc/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; connect-src https://dodi-repacks.site https://online-fix.me https://uploads.online-fix.me:2053 https://zovo.to https://torrents-csv.com https://www.swiftuploads.com https://www.up-4ever.net https://www.filecrypt.cc https://fitgirl-repacks.site https://paste.fitgirl-repacks.site https://fuckingfast.co https://filekeeper.net https://datanodes.to http://127.0.0.1:9666 https://api.github.com https://release-assets.githubusercontent.com https://api.jdownloader.org; img-src https://dodi-repacks.site https://online-fix.me 'self' https://*.imageban.ru https://fitgirl-repacks.site https://cdn.cloudflare.steamstatic.com https://shared.fastly.steamstatic.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+  },
+  "homepage_url": "https://github.com/MIMOMODE/korvi",
+  "minimum_chrome_version": "127",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtxejcbdwix624Qs7JZEXypyxkxEsOlOeoPj1lf0P+YX0PYLqVQMGS69ue+HohTHy+5KUy+aah3oZpBDqZPTVCZ3gGJ6clk+aBcSIr6iXO6RO+6Wpq4zeMOJVeaQv1ue63U83CFMkJJElENTH66HBUY2UNlio4FEWiC+GxVhp1vIVmxguK1GctKYzGJ7FElGqs0IV1eQxNyJmRoaMCBJtquZEq38nCnQxZ14g8dr7+ONohYHbivcBycsscASmTayWOjFv8dBTEjxWRHoXJ1NKVTUTGI+yDu4OhLy5NiwJppCbSuCLCNNQADLz7gY0XnxuSXUrH2p5A4wGOz/X45LAsQIDAQAB",
+  "version_name": "1.0"
+}

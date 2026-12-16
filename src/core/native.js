@@ -1,0 +1,234 @@
+import {articleURL,externalLink} from "./sources.js";
+import {problem} from "./i18n.js";
+import {outputLink} from "./jdownloader.js";
+import {mirrorURL} from "./links.js";
+import {resolvePart} from "./host.js";
+import {recoverFileKeeper} from "./filekeeper.js";
+import {recoverDataNodes} from "./datanodes.js";
+
+const host="com.mimomode.korvi";
+export function makeBatch(job,list,mode){
+  if(!["direct","readyOnly"].includes(mode)) throw problem("nativeDirect");
+  const files=list.map(item=>{
+    const link=outputLink(item,"direct");
+    if(!link) throw problem("jdMissing");
+    if(item.alternates?.some(raw=>!item.external || item.torrent || !externalLink(raw))) throw problem("invalidLink");
+    const page=new URL(item.page);
+    const renew=page.origin==="https://fuckingfast.co" && /^\/(?:f\/)?[\w-]{4,80}\/?$/.test(page.pathname);
+    // Start is itself an explicit transfer request. Disabling automatic
+    // submission does not turn a clean article into a manual import.
+    let automaticArticle;
+    if(item.torrent && item.external && list.length===1 && job.url && job.settings.manager &&
+       !job.review && !job.restored && !job.submitted && !job.warnings?.length){
+      const source=new URL(job.url);
+      if(articleURL(source) && source.protocol==="https:" && !source.port && !source.username && !source.password)
+        automaticArticle=source.href;
+    }
+    return {name:item.name,automaticArticle,sources:[link,...(item.alternates || [])],sha256:item.sha256,
+      page:renew?page.href:null,fileKeeper:mirrorURL(item,"filekeeper"),dataNodes:mirrorURL(item,"datanodes"),
+      torrent:!!item.torrent,infoHash:item.infoHash,catalogBytes:automaticArticle?item.catalogBytes:undefined,
+      selection:automaticArticle?item.selection:undefined,notify:job.settings.notifyStart};
+  });
+  if(!files.length || new Set(files.map(i=>i.name.toLowerCase())).size!==files.length) throw problem("invalidLink");
+  return {type:"add",batch:crypto.randomUUID(),title:job.title,files};
+}
+
+export async function renewLink(data){
+  const signal=AbortSignal.timeout(120000);
+  const item={name:data.name,page:data.page,checked:true,state:"waiting",
+    mirrors:{filekeeper:data.fileKeeper,datanodes:data.dataNodes}};
+  const attempts=[
+    async()=>{if(item.page) Object.assign(item,await resolvePart(item,signal));},
+    ()=>recoverFileKeeper([item],signal,()=>{},()=>{}),
+    ()=>recoverDataNodes([item],signal,()=>{},()=>{})
+  ];
+  // Try a different host first on consecutive expirations.
+  for(let i=0;i<attempts.length && !item.direct;i++){
+    try{await attempts[(i+data.renewals)%attempts.length]();}catch{signal.throwIfAborted();}
+  }
+  return outputLink(item,"direct") || null;
+}
+
+// Clear a handoff only on confirmation from the desktop queue. A missing
+// bridge, a truncated progress page or a pending submission is not a deletion.
+export function reconcileTransfer(job,status){
+  if(!job?.nativeBatch || job.phase!=="sent")return false;
+  const row=status.progress.find(item=>item.batch===job.nativeBatch);
+  const removed=status.batches?!status.batches.includes(job.nativeBatch):status.progress.length<80 && !row;
+  if(!removed && row?.state!=="Cancelled")return false;
+  delete job.nativeBatch;
+  job.settings={...job.settings,auto:false,autoTorrents:false};
+  job.submitted=false;
+  if(job.attachmentName){delete job.attachmentName;job.phase="partialJob";return true;}
+  job.phase=job.items.every(i=>!i.checked || i.direct)?"complete":"partialJob";
+  return true;
+}
+
+// Countdown and metadata verification use a separate short-lived process.
+// A slow share must not block the manager's pause, cancel or progress port.
+async function resolveOnline(request,signal){
+  signal.throwIfAborted();
+  return new Promise((resolve,reject)=>{
+    let port;
+    try{port=chrome.runtime.connectNative(host);}catch{reject(problem("managerOffline"));return;}
+    const timeout=setTimeout(()=>finish(null,problem("onlineFailed")),60000);
+    const abort=()=>finish(null,signal.reason);
+    function finish(result,error){
+      clearTimeout(timeout);
+      signal.removeEventListener("abort",abort);
+      port.onMessage.removeListener(reply);
+      port.onDisconnect.removeListener(disconnected);
+      port.disconnect();
+      if(error)reject(error);else resolve(result);
+    }
+    function reply(message){
+      if(message?.ok)finish(message.result);
+      else finish(null,problem(message?.error==="Rejected"?"updateManager":"onlineFailed"));
+    }
+    function disconnected(){void chrome.runtime.lastError;finish(null,problem("managerOffline"));}
+    signal.addEventListener("abort",abort,{once:true});
+    port.onMessage.addListener(reply);
+    port.onDisconnect.addListener(disconnected);
+    try{port.postMessage({type:"resolveOnline",...request});}catch{disconnected();}
+  });
+}
+
+export function createNative(onSync=()=>{}){
+  const viewers=new Set();
+  let lastProgress,background=false,cleared=false;
+  function idle(){
+    const current=tail;
+    if(!requests.size && !viewers.size && !polling && port){
+      current.finally(()=>{
+        if(tail===current && !viewers.size && !requests.size && !polling){
+          port?.disconnect();port=undefined;
+        }
+      });
+    }
+  }
+  function watch(client){
+    viewers.add(client);
+    client.onDisconnect.addListener(()=>{
+      viewers.delete(client);
+      if(!viewers.size){
+        if(background)chrome.alarms?.create("native-retry",{delayInMinutes:0.5});
+        clearTimeout(timer);timer=undefined;
+        idle();
+      }
+    });
+    void poll();
+  }
+  let port,timer,tail=Promise.resolve(),polling=false,again=false;
+  const requests=new Set();
+  // Keep the listener between requests too. A popup can outlive the native
+  // host. Only the next unsent message may open a new port, never replay add.
+  let interrupted;
+  function connect(){
+    const current=chrome.runtime.connectNative(host);
+    current.onDisconnect.addListener(()=>{
+      void chrome.runtime.lastError;
+      if(port!==current)return;
+      port=undefined;
+      interrupted?.();
+    });
+    return current;
+  }
+  function send(payload){
+    const run=()=>new Promise((resolve,reject)=>{
+      let current;
+      try{current=port ||= connect();}
+      catch{reject(problem("managerOffline"));return;}
+      const timeout=setTimeout(()=>{end();current.disconnect();},25000);
+      function end(reply){
+        clearTimeout(timeout);
+        current.onMessage.removeListener(end);
+        interrupted=undefined;
+        if(!reply) port=undefined;
+        if(reply?.ok) resolve(reply.result);
+        else reject(problem(reply?.error==="Rejected"?"managerRejected":"managerOffline"));
+      }
+      // tail serializes sends, so at most one reply is outstanding.
+      interrupted=end;
+      current.onMessage.addListener(end);
+      try{current.postMessage(payload);}catch{end();}
+    });
+    const p=tail.then(run);
+    tail=p.catch(()=>{});
+    return p;
+  }
+  async function poll(){
+    if(polling){again=true;return;}
+    polling=true;
+    clearTimeout(timer);timer=undefined;
+    try{
+      const status=await send({type:"poll"});
+      const live=status.progress.filter(row=>row.state!=="Cancelled");
+      const serialized=JSON.stringify(live);
+      if(serialized!==lastProgress){
+        await chrome.storage.session.set({nativeProgress:live});
+        lastProgress=serialized;
+      }
+      await onSync(status);
+      for(const data of status.renew){
+        if(requests.has(data.id)) continue;
+        requests.add(data.id);
+        renewLink(data).catch(()=>null).then(source=>send({type:"renew",id:data.id,source}))
+          .catch(()=>{}).finally(()=>{requests.delete(data.id);if(!requests.size)void poll();});
+      }
+      const pending=status.pending || requests.size;
+      background=!!pending || live.some(p=>["Review","Paused"].includes(p.state));
+      if(!background && !again && !cleared){
+        await chrome.storage.local.remove("nativePending");
+        await chrome.alarms?.clear("native-retry");
+        cleared=true;
+      }
+      if(background)cleared=false;
+      if(viewers.size && (pending || live.length)){
+        timer=setTimeout(poll,status.gaming?3500:pending?2000:4000);
+      }else if(background){
+        await chrome.alarms?.create("native-retry",{delayInMinutes:pending?0.5:1});
+      }
+    } catch{
+      port?.disconnect();port=undefined;
+      background=false;lastProgress=undefined;
+      await chrome.storage.session.set({nativeProgress:[]});
+      if((await chrome.storage.local.get("nativePending")).nativePending){
+        await chrome.alarms?.create("native-retry",{delayInMinutes:1});
+      }
+    } finally{
+      polling=false;
+      idle();
+      if(again){again=false;void poll();}
+    }
+  }
+  async function submit(job,list,mode,onPosting){
+    return post(job,makeBatch(job,list,mode),onPosting);
+  }
+  async function post(job,batch,onPosting){
+    // Confirm that the native bridge works before committing a submission.
+    const status=await send({type:"status"});
+    if((job.items?.some(item=>item.onlineShare) && !status.onlineShare) ||
+      (batch.type==="addBrowserTorrent" && !status.browserTorrent) ||
+      (batch.files?.some(f=>f.catalogBytes) && !status.catalogMagnet) ||
+      (batch.files?.some(f=>f.selection) && !status.selectiveRepack) ||
+      (batch.files?.some(f=>f.selection?.audioOnly) && !status.audioPacks) ||
+      (batch.files?.some(f=>f.torrent && new URL(f.sources[0]).hostname==="filekeeper.net") && !status.fileKeeperTorrent))throw problem("updateManager");
+    job.nativeBatch=batch.batch;
+    await onPosting();
+    cleared=false;
+    await chrome.storage.local.set({nativePending:true});
+    try{await send(batch);} catch(error){
+      if(error.code==="managerRejected"){job.submitted=false;delete job.nativeBatch;void poll();throw error;}
+      throw problem("handoffUnknown");
+    }
+    void poll();
+  }
+  async function action(command){
+    if(!["show","pause","resume","cancel","retry"].includes(command.operation)) throw problem("badUrl");
+    await send({type:command.operation,batch:command.batch});
+    cleared=false;
+    await chrome.storage.local.set({nativePending:true});
+    void poll();
+  }
+  return {poll,submit,post,action,watch,resolveOnline};
+}

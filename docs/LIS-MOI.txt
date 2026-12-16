@@ -1,0 +1,146 @@
+Korvi 1.0  |  Windows x64
+
+AVANT DE COMMENCER
+
+Télécharge uniquement les fichiers auxquels tu as droit. Avec Korvi
+Manager, les torrents compatibles de DODI et Online-Fix démarrent par
+défaut. Les pairs peuvent voir ton IP et recevoir des données. Désactive
+le démarrage automatique des torrents dans les réglages de l’extension
+avant d’ajouter une fiche si tu veux la vérifier. Une empreinte correcte
+ne garantit pas la sécurité du fichier. Laisse les fichiers bloqués en
+quarantaine. Consulte le guide illustré pour vérifier le téléchargement.
+https://github.com/MIMOMODE/korvi/tree/v1.0
+
+NOUVEAUTÉS
+
+Choisis Balanced, Full speed ou Gaming dans l’application Windows.
+Gaming limite les nouveaux transferts à un seul flux et à 1 Mio/s par
+défaut. Ajuste la limite dans Settings. Le bouton de fermeture propose
+de réduire l’application dans la zone de notification ou de quitter.
+Pour annuler le choix mémorisé, ouvre Settings puis When closing the
+window. Les nouveaux dossiers portent le nom du jeu. Quitte l’ancienne
+version depuis la zone de notification avant de mettre à jour et recharge
+l’extension dans le navigateur.
+
+INSTALLATION
+
+1. Décompresse toute la suite dans un dossier permanent. Vérifie la
+   provenance de la suite avant de lancer le programme. La signature du
+   projet est séparée. Le fichier EXE ne porte pas de signature Authenticode.
+2. Lance Korvi-Manager-v1.0-setup.exe une fois pour ton compte
+   Windows. Tu peux ignorer cette étape si tu utilises seulement JDownloader.
+3. Désactive l’ancienne extension. Ouvre chrome://extensions ou
+   edge://extensions, active le mode développeur et clique sur « Charger
+   l’extension non empaquetée ». Choisis le sous-dossier extension.
+4. Actualise les onglets ouverts. Choisis le gestionnaire dans Réglages.
+   L’envoi démarre Korvi Manager automatiquement. Tu peux aussi l’ouvrir
+   depuis les réglages. Vérifie tes préférences de langues et de fichiers.
+
+UTILISATION
+
+Colle une adresse dans l’extension ou clique sur le bouton de la fiche.
+La file traite jusqu’à 40 jeux, un lien par ligne. Pour les archives,
+l’envoi automatique est facultatif et exige une sélection complète.
+Pour FitGirl, l’extension cherche les volumes manquants sur FileKeeper
+et DataNodes. Garde le navigateur ouvert pour renouveler les liens.
+Avec Korvi Manager, « Lancer les torrents automatiquement » est activé
+par défaut. Pour une nouvelle fiche DODI ou Online-Fix, un torrent ou
+un lien magnet unique démarre après vérification. Désactive cette option
+si tu préfères cliquer sur « Démarrer dans Korvi Manager » pour lancer le transfert.
+Les pairs voient ton IP et peuvent recevoir
+des données. Une connexion, un CAPTCHA ou des liens ambigus peuvent
+empêcher le téléchargement.
+
+Pour les liens Online-Fix comme DayZavr, mets à jour l’extension et le
+gestionnaire Windows ensemble. Le gestionnaire attend la fin du compte
+à rebours et vérifie l’unique torrent du dossier public MEGA. Le premier
+volume peut être un fichier EXE. Le gestionnaire ne l’exécute jamais.
+
+Sur DODI, garde la fenêtre du compte à rebours Zovo visible. Le lancement
+automatique privilégie un torrent. Si le lien direct est indisponible,
+l’extension peut rechercher le titre et le nom DODI sur Torrents CSV.
+La recherche exige un résultat unique et un nom de fichier ou un titre de
+partage DODI correspondant à la fiche numérotée. Le gestionnaire vérifie la
+taille minimale et les fichiers facultatifs avant de lancer le torrent complet.
+Si la mise à jour est séparée, la file indique la version de base si elle
+est connue. Pour Online-Fix, l’extension compare la version du jeu indiquée
+sur la fiche à celle des noms de torrents. Sur NTFS, les grandes archives
+Online-Fix réservent l’espace à mesure que les données arrivent.
+Si un torrent FileKeeper échoue, clique sur Réessayer sur la même ligne.
+Le gestionnaire attend la fin du compte à rebours. Si la ligne affiche
+« Review », relance l’extraction de la fiche. Le gestionnaire réutilise
+la ligne et le dossier si le torrent correspond.
+Les métadonnées seules ne garantissent ni la version exacte ni les DLC inclus.
+Le gestionnaire vérifie la taille, le nom et l’empreinte des métadonnées
+récupérées sur iTorrents ou auprès des pairs. Si aucun résultat ne
+correspond et que l’hébergeur demande une vérification,
+ouvre la page du torrent indiqué, termine la vérification et laisse la page
+ouverte. L’extension peut détecter le lien qui apparaît pour la tâche en
+cours. « Réessayer » vérifie les pages déjà trouvées. Pour une pièce
+jointe, choisis « Ouvrir et récupérer le torrent », autorise l’accès aux
+téléchargements et effectue la vérification demandée. Garde le nom original
+dans le dossier Téléchargements par défaut du profil Windows. La récupération
+automatique reste active 15 minutes. Pour un autre dossier, utilise Open
+torrent dans le gestionnaire.
+Au rechargement, accepte les autorisations des hébergeurs et des redirections.
+
+Le dossier par défaut est Téléchargements\Korvi. Dans Settings, clique
+sur Choose sous Download location, choisis un dossier accessible en
+écriture puis clique sur Save settings. Default rétablit le dossier
+initial. Les transferts existants gardent leur emplacement. Les nouveaux
+fichiers HTTP de 24 Mio ou moins utilisent une connexion et le calcul
+SHA-256 se fait pendant le téléchargement. Pour les fichiers plus gros,
+le nombre de connexions dépend de la taille et du serveur. Choisis
+Full speed avant de lancer un nouveau téléchargement HTTP volumineux.
+Si le serveur accepte les requêtes par plages, les données sont écrites
+dans un seul fichier temporaire et vérifiées au fil du transfert.
+Les transferts déjà entamés conservent leur organisation initiale.
+Le mode Full speed accepte jusqu’à 16 connexions HTTP par fichier,
+160 pairs par torrent et 256 pairs au total. En cas de lenteur d’un
+torrent public Online-Fix, le gestionnaire peut utiliser un miroir
+Pixeldrain correspondant. Il vérifie chaque morceau du torrent.
+
+Dans Settings, coche Extract Online-Fix games and apply Fix Repair
+pour décompresser les jeux terminés. Ce réglage indépendant est désactivé
+par défaut. Pour les RAR chiffrés en plusieurs volumes, installe WinRAR
+dans Program Files. Le mot de passe est renseigné automatiquement.
+Les fichiers du correctif remplacent uniquement ceux du nouveau dossier
+Game. Les archives sont conservées. Aucun programme du jeu n’est lancé.
+Avant de créer le dossier Game, le gestionnaire vérifie l’empreinte
+SHA-256 de chaque fichier du correctif. Si un fichier manque, a changé
+ou est bloqué, consulte Attention et Sécurité Windows. Laisse les
+fichiers en quarantaine. La nouvelle tentative est désactivée en cas
+d’échec de cette vérification. Pour les autres erreurs, corrige la
+cause puis choisis Retry extraction dans le menu du transfert.
+
+Pour quitter, choisis Exit près de l’horloge.
+Dans Settings, règle le nombre de fichiers et de connexions, le débit
+en Kio/s, les horaires locaux, les notifications et la décompression.
+Deux heures identiques autorisent le téléchargement toute la journée.
+Active Start at Windows sign-in pour reprendre à l’ouverture de session.
+Cancel conserve les fragments pour Retry. Remove from list retire les
+lignes en laissant les fichiers sur le disque. Pour supprimer un ou
+plusieurs téléchargements, sélectionne les lignes, appuie sur Suppr
+et confirme avec Delete files. Le gestionnaire arrête les transferts
+et supprime définitivement les fichiers téléchargés et les fragments.
+Les copies déjà décompressées sont conservées.
+La file chiffrée pour ton compte et les métadonnées locales sont dans
+%LOCALAPPDATA%\Korvi\data.
+
+Pour un fichier .torrent local, clique sur Open torrent.
+Sélectionne ensuite Review torrent. En mode manuel, un lien magnet
+demande un accord pour contacter les pairs. Ils peuvent voir ton IP et
+recevoir des fragments pendant le transfert. Vérifie noms, tailles et
+empreinte auprès d’une source fiable avant d’accepter. Une empreinte
+correcte ne garantit pas l’absence de virus. Analyse les fichiers avant
+ouverture. Aucun programme téléchargé ne se lance automatiquement.
+Télécharge uniquement les fichiers auxquels tu as droit.
+
+Si tu choisis JDownloader, ouvre JDownloader 2 sur le PC ou connecte
+MyJDownloader dans les réglages pour voir la progression réelle.
+Le bouton de mise à jour propose les versions stables signées de
+l’extension. Mets à jour le gestionnaire séparément après l’avoir quitté.
+
+Pour retirer l’intégration, quitte le gestionnaire et lance dans PowerShell
+& "$env:LOCALAPPDATA\Korvi\bin\Korvi.Manager.exe" --unregister
+Retire ensuite l’extension dans le navigateur. Tes données restent en place.

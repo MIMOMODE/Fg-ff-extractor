@@ -1,0 +1,20 @@
+{
+  "name": "korvi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/build.mjs --check && npm test",
+    "sign": "npm run build && pwsh -NoProfile -File scripts/sign.ps1 && node scripts/verify.mjs",
+    "verify": "node scripts/verify.mjs",
+    "verify:download": "node scripts/verify-download.mjs",
+    "desktop:build": "dotnet build desktop/Korvi.Manager.csproj -c Release",
+    "desktop:test": "pwsh -NoProfile -File scripts/test-desktop.ps1",
+    "suite": "pwsh -NoProfile -File scripts/suite.ps1"
+  }
+}

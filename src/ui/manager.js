@@ -1,0 +1,118 @@
+import {t,language} from "../core/i18n.js";
+import {duration} from "./companion.js";
+
+const $=id=>document.getElementById(id);
+const rates=new Map();
+let progress=[],current,settings,send,ask;
+
+function button(op,key,item){
+  const b=document.createElement("button");
+  b.className="mini";
+  b.textContent=t(key);
+  b.onclick=async()=>{
+    if(op==="cancel" && !await ask("managerConfirm","managerCancel")) return;
+    b.disabled=true;
+    try{await send("native",{operation:op,batch:item.batch});}
+    finally{b.disabled=false;}
+  };
+  return b;
+}
+
+function speed(n){
+  let i=0;
+  while(n>=1024 && i<4){n/=1024;i++;}
+  return n.toLocaleString(language,{maximumFractionDigits:1})+" "+["B","KiB","MiB","GiB","TiB"][i];
+}
+
+function display(item,full){
+  const box=document.createElement("div");
+  box.className="transfer managed";
+  const head=document.createElement("div");
+  head.className="line";
+  const title=document.createElement("strong");
+  title.textContent=full?item.title:"Korvi Manager";
+  title.className="transferTitle";
+  title.dir="auto";
+  const state=document.createElement("span");
+  state.textContent=t("transfer"+item.state);
+  head.append(title,state);
+  const meter=document.createElement("progress");
+  meter.max=100;
+  const fraction=item.total?Math.min(100,item.loaded*100/item.total):0;
+  if(item.total) meter.value=fraction;
+  meter.setAttribute("aria-label",item.title);
+  const stats=document.createElement("div");
+  stats.className="transferStats line";
+  for(const text of [item.total?fraction.toFixed(1)+"%":"—",speed(item.loaded)+(item.total?" / "+speed(item.total):""),
+      speed(item.speed)+"/s",item.speed && item.total>item.loaded?duration(Math.ceil((item.total-item.loaded)/item.speed)):""]){
+    const v=document.createElement("bdi");v.textContent=text;stats.append(v);
+  }
+  box.append(head,meter,stats);
+  const samples=rates.get(item.batch) || [];
+  if(samples.length>1 && item.speed){
+    const graph=document.createElement("canvas");
+    graph.width=660;graph.height=58;
+    graph.setAttribute("aria-label",speed(item.speed)+"/s");
+    const g=graph.getContext("2d"),max=Math.max(...samples,1);
+    g.beginPath();g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--positive");
+    g.lineWidth=4;
+    samples.forEach((v,i)=>g.lineTo((30-samples.length+i)*660/29,55-52*v/max));
+    g.stroke();box.append(graph);
+  }
+  if(full && item.finished!==item.count && item.state!=="Extracting"){
+    const tools=document.createElement("div");tools.className="buttons";
+    const paused=item.state==="Paused",failed=["Failed","Cancelled"].includes(item.state);
+    if(item.state!=="Review"){
+      tools.append(paused?button("resume","managerResume",item):failed?button("retry","managerRetry",item):
+        button("pause","managerPause",item));
+    }
+    if(item.state!=="Cancelled")tools.append(button("cancel","managerCancel",item));
+    box.append(tools);
+  }
+  return box;
+}
+
+export function managerView(opts,job,data){
+  if(opts) settings=opts;
+  if(job!==undefined) current=job;
+  if(data){
+    progress=data.filter(item=>item.state!=="Cancelled");
+    for(const batch of rates.keys())if(!progress.some(item=>item.batch===batch))rates.delete(batch);
+    for(const item of progress){
+      const history=rates.get(item.batch)||[];
+      rates.set(item.batch,[...history,item.speed].slice(-30));
+    }
+  }
+  if(!settings)return;
+  $("destination").value=settings.manager?"native":"jd";
+  $("managerSetup").hidden=!settings.manager;
+  $("account").hidden=settings.manager;
+  $("openAccount").hidden=settings.manager;
+  $("openManager").hidden=!settings.manager && !progress.length;
+  const manager=settings.manager;
+  $("send").querySelector("span").textContent=t(manager?"managerSend":"send");
+  $("send").title=t(manager?"managerSend":"send");
+  $("send").setAttribute("aria-label",$("send").title);
+  if(current?.nativeBatch && current.phase==="sent"){
+    $("phase").textContent=t("managerSent");
+    $("detail").textContent="";
+  }
+  const active=progress.find(i=>i.batch===current?.nativeBatch);
+  $("nativeCurrent").replaceChildren(...(active?[display(active,false)]:[]));
+  if(!$("queue").hidden)$("nativeList").replaceChildren(...progress.map(item=>display(item,true)));
+  else if(!progress.length)$("nativeList").replaceChildren();
+}
+
+export function bindManager(command,configure,confirm){
+  send=command;ask=confirm;
+  $("destination").onchange=e=>configure({manager:e.target.value==="native"});
+  $("openManager").onclick=$("launchManager").onclick=async event=>{
+    const b=event.currentTarget;
+    b.disabled=true;b.setAttribute("aria-busy","true");
+    try{await command("native",{operation:"show"});}
+    finally{b.disabled=false;b.removeAttribute("aria-busy");}
+  };
+  const view=chrome.runtime.connect({name:"manager-view"});
+  window.addEventListener("pagehide",()=>view.disconnect(),{once:true});
+  chrome.storage.session.get("nativeProgress").then(data=>managerView(null,undefined,data.nativeProgress || []));
+}

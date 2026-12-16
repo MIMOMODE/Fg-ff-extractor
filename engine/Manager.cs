@@ -1,0 +1,389 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+
+namespace Korvi;
+
+record BrowserTorrent(string Batch,string Title,string Article,string Name,long Size,long Finished,bool Notify);
+record Input(string Name,string[] Sources,string? Sha256=null,string? Page=null,string? FileKeeper=null,
+    string? DataNodes=null,bool Torrent=false,string? InfoHash=null,bool Notify=true,string? AutomaticArticle=null,long? CatalogBytes=null,RepackSelection? Selection=null);
+
+static class Format
+{
+    public static string Bytes(long n){
+        double value=n;int i=0;
+        while(value>=1024 && i<4){value/=1024;i++;}
+        return $"{value:0.#} "+new[]{"B","KiB","MiB","GiB","TiB"}[i];
+    }
+    public static string Eta(long size,long bytes,long speed){
+        if(speed<=0 || size<=bytes) return "—";
+        long seconds=(size-bytes)/speed;
+        return $"{seconds/3600:00}:{seconds/60%60:00}:{seconds%60:00}";
+    }
+}
+
+sealed partial class Manager : IDisposable
+{
+    readonly Lock gate=new();
+    readonly Library state;
+    readonly string db;
+    readonly HttpTransfers http;
+    readonly Torrents torrents;
+    public string DefaultDownloads {get;}
+    public string Downloads=>Settings.DownloadRoot??DefaultDownloads;
+    public Options Settings=>state.Settings;
+    public event Action<string,string>? Notify;
+    public event Action? Changed;
+    volatile int torrentsBusy;
+    volatile bool hasHttp;
+    public bool Closing;
+    long checkpoint=Stopwatch.GetTimestamp();
+    long previousTick=Stopwatch.GetTimestamp();
+    public Manager(string data,string downloads,HttpMessageHandler? test=null){
+        Guard.SafeDirectory(data);
+        DefaultDownloads=DownloadFolders.Normalize(downloads);
+        db=Path.Combine(data,"library.v2");
+        state=Store.Load(db);
+        http=new(()=>Settings.Rate==0?0:Math.Max(1,Settings.Rate/(1+torrentsBusy)),test);
+        torrents=new(Path.Combine(data,"metadata"),http,()=>Settings.Mode);
+    }
+    public void Dispose(){http.Dispose();torrents.Dispose();}
+    public Transfer[] List(){lock(gate) return state.Items.ToArray();}
+    string Root(Transfer t)=>t.DownloadRoot??DefaultDownloads;
+    public string Folder(Transfer t)=>Path.Combine(Root(t),t.FolderName??t.Batch);
+    string ReserveFolder(Transfer first){
+        string root=Downloads;
+        DownloadFolders.EnsureRoot(root);
+        var local=state.Items.Where(t=>StringComparer.OrdinalIgnoreCase.Equals(Root(t),root));
+        return DownloadFolders.Allocate(root,local,first);
+    }
+    void Save(){
+        Store.Save(db,state);
+        Changed?.Invoke();
+    }
+    public void Configure(Options opts){
+        opts.Validate();
+        if(opts.DownloadRoot is string selected){
+            var root=DownloadFolders.Normalize(selected);
+            opts=opts with{DownloadRoot=StringComparer.OrdinalIgnoreCase.Equals(root,DefaultDownloads)?null:root};
+        }
+        if(!StringComparer.OrdinalIgnoreCase.Equals(opts.DownloadRoot,Settings.DownloadRoot))
+            DownloadFolders.EnsureRoot(opts.DownloadRoot??DefaultDownloads,true);
+        lock(gate){
+            var previous=Settings;
+            state.Settings=opts;
+            try{Save();}catch{state.Settings=previous;throw;}
+            if(opts.Gaming && !previous.Gaming){
+                // Requeue only work that can continue without throwing away bytes.
+                foreach(var t in state.Items.Where(t=>t.Busy && t.Requested==null &&
+                    t.State=="Downloading" && (t.Torrent || t.Validator!=null && t.PartCount>1))){
+                    t.Requested="Queued";t.Stop!.Cancel();
+                }
+            }
+        }
+    }
+    public static Transfer Validate(Input input,string batch,string title){
+        Guard.Payload(input.Name);
+        if(input.Sources.Length is <1 or >8) throw new InvalidDataException("Missing source");
+        foreach(var url in input.Sources){
+            if(input.Torrent && url.Length<=8192 && url.StartsWith("magnet:?",StringComparison.OrdinalIgnoreCase)){
+                if(!MonoTorrent.MagnetLink.TryParse(url,out _)) throw new InvalidDataException("Invalid magnet");
+            } else Guard.Web(url);
+        }
+        if(input.AutomaticArticle!=null)Torrents.ValidateAutomatic(input);
+        input.Selection?.Validate(input.CatalogBytes);
+        if(input.CatalogBytes!=null && (input.CatalogBytes is <=0 or >1099511627776 ||
+            input.AutomaticArticle==null || new Uri(input.AutomaticArticle).Host!="dodi-repacks.site" ||
+            input.InfoHash?.Length!=40 || input.Sha256!=null ||
+            !input.Sources[0].StartsWith("magnet:?",StringComparison.OrdinalIgnoreCase) ||
+            !MonoTorrent.MagnetLink.Parse(input.Sources[0]).InfoHashes.V1OrV2.ToHex().Equals(input.InfoHash,StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Invalid catalog torrent");
+        if(input.Sha256!=null && !Regex.IsMatch(input.Sha256,"^[a-fA-F0-9]{64}$")) throw new InvalidDataException("Invalid SHA-256");
+        if(input.InfoHash!=null && !Regex.IsMatch(input.InfoHash,"^([a-fA-F0-9]{40}|[a-fA-F0-9]{64})$")) throw new InvalidDataException("Invalid torrent identity");
+        void Ref(string? u,string host){
+            if(u!=null && Guard.Web(u).Host!=host) throw new InvalidDataException("Unexpected mirror");
+        }
+        Ref(input.Page,"fuckingfast.co");Ref(input.FileKeeper,"filekeeper.net");Ref(input.DataNodes,"datanodes.to");
+        return new Transfer {Batch=batch,Title=title,Name=input.Name,Sources=input.Sources,Sha256=input.Sha256,
+            Page=input.Page,FileKeeper=input.FileKeeper,DataNodes=input.DataNodes,Torrent=input.Torrent,
+            InfoHash=input.InfoHash,Notify=input.Notify,AutomaticArticle=input.AutomaticArticle,CatalogBytes=input.CatalogBytes,Selection=input.Selection};
+    }
+
+    // The browser supplies a basename only. Never open a path from a message.
+    // The browser's default Downloads folder is separate from the game library.
+    internal void AddBrowserTorrent(BrowserTorrent request){
+        if(!Guid.TryParseExact(request.Batch,"D",out _) || string.IsNullOrWhiteSpace(request.Title) ||
+           request.Title.Length>350 || request.Size is <1 or >8*1024*1024 ||
+           !Regex.IsMatch(request.Article,@"^https://dodi-repacks\.site/[\w-]+/$",RegexOptions.IgnoreCase) ||
+           request.Article.Length>2048 || !request.Name.EndsWith(".torrent",StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Invalid browser torrent request");
+        Guard.Payload(request.Name);
+        lock(gate){
+            if(state.Items.Any(item=>item.Batch==request.Batch))return;
+            if(state.Items.Count>=8000)throw new InvalidDataException("Remove old transfers first");
+            var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
+#if DEBUG
+            root=Path.Combine(DefaultDownloads,"browser-fixtures");
+#endif
+            var path=Path.Combine(root,request.Name);
+            var finished=DateTimeOffset.FromUnixTimeMilliseconds(request.Finished).UtcDateTime;
+            if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0 ||
+               (File.GetAttributes(path)&(FileAttributes.ReparsePoint|FileAttributes.Directory))!=0 ||
+               Math.Abs((DateTime.UtcNow-finished).TotalMinutes)>15)
+                throw new InvalidDataException("Only recent downloads in the Downloads folder can be imported");
+            var transfer=torrents.Import(path,request);
+            try{
+                transfer.DownloadRoot=Settings.DownloadRoot;
+                transfer.FolderName=ReserveFolder(transfer);
+                state.Items.Add(transfer);
+                Save();
+            }catch{
+                state.Items.Remove(transfer);
+                File.Delete(torrents.PathFor(transfer));
+                throw;
+            }
+        }
+    }
+
+    public void ImportTorrent(string path){
+        lock(gate){
+            if(state.Items.Count>=8000) throw new InvalidDataException("Remove old transfers first");
+            var transfer=torrents.Import(path);
+            transfer.DownloadRoot=Settings.DownloadRoot;
+            transfer.FolderName=ReserveFolder(transfer);
+            state.Items.Add(transfer);
+            try{Save();}catch{state.Items.Remove(transfer);throw;}
+        }
+    }
+    public string[] Members(Transfer job)=>torrents.Members(job);
+
+    // Upgrade an unstarted URL transfer when a fresh article supplies its
+    // verified identity. Keep its local ID, metadata file and chosen folder.
+    // The new batch ID lets the extension watch and control the same row.
+    bool StartPendingTorrent(Transfer incoming){
+        if(!incoming.Torrent || incoming.AutomaticArticle==null)return false;
+        var candidates=state.Items.Where(old=>old.Torrent && old.State=="Review" &&
+            !old.Busy && !old.Removing && old.Bytes==0 && old.Hash!=null &&
+            old.Sources.Length==1 && old.AutomaticArticle==null && !old.MetadataReview &&
+            old.Title==incoming.Title && (old.Sources[0]==incoming.Sources[0] ||
+            old.Hash.Equals(incoming.InfoHash,StringComparison.OrdinalIgnoreCase))).Take(2).ToArray();
+        if(candidates.Length==0)return false;
+        if(candidates.Length!=1 || state.Items.Count(item=>item.Batch==candidates[0].Batch)!=1)
+            throw new InvalidDataException("Ambiguous pending transfer");
+        var prior=candidates[0];
+        incoming.Id=prior.Id;
+        incoming.FolderName=prior.FolderName;
+        incoming.DownloadRoot=prior.DownloadRoot;
+        torrents.VerifyPending(prior,incoming);
+        int index=state.Items.IndexOf(prior);
+        state.Items[index]=incoming;
+        try{Save();}catch{state.Items[index]=prior;throw;}
+        return true;
+    }
+
+    public void Add(string batch,string title,Input[] files){
+        if(!Guid.TryParseExact(batch,"D",out _) || title.Length>350 || files.Length is <1 or >3000)
+            throw new InvalidDataException("Invalid batch");
+        if(files.Length!=1 && files.Any(f=>f.AutomaticArticle!=null))
+            throw new InvalidDataException("Automatic torrent requires a single source");
+        if(files.Select(t=>t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=files.Length)
+            throw new InvalidDataException("Duplicate filename");
+        var added=files.Select(f=>Validate(f,batch,title)).ToArray();
+        lock(gate){
+            if(state.Items.Any(i=>i.Batch==batch)) return; // Idempotent handoff
+            if(added.Length==1 && StartPendingTorrent(added[0]))return;
+            if(state.Items.Count+files.Length>8000) throw new InvalidDataException("Remove completed transfers first");
+            var folder=ReserveFolder(added[0]);
+            foreach(var t in added){
+                t.DownloadRoot=Settings.DownloadRoot;
+                t.FolderName=folder;
+            }
+            state.Items.AddRange(added);
+            try {Save();} catch {state.Items.RemoveAll(i=>i.Batch==batch);throw;}
+        }
+    }
+
+    public void Control(string id,string command,string? replacement=null){
+        lock(gate){
+            var t=state.Items.SingleOrDefault(item=>item.Id==id) ?? throw new InvalidDataException("Unknown transfer");
+            Change(t,command,replacement);
+            Save();
+        }
+    }
+    public void ControlMany(IEnumerable<Transfer> items,string command){
+        lock(gate){
+            var ids=items.Select(t=>t.Id).ToHashSet();
+            foreach(var t in state.Items.Where(t=>ids.Contains(t.Id)).ToArray()){
+                try{Change(t,command,null);}catch(InvalidDataException){}
+            }
+            Save();
+        }
+    }
+    void Change(Transfer t,string command,string? replacement){
+            if(t.Removing)throw new InvalidDataException("Removal in progress");
+            switch(command){
+                case "pause" or "cancel" when t.State is not ("Complete" or "Cancelled" or "Extracting"):
+                    var next=command=="pause"?"Paused":"Cancelled";
+                    if(t.Busy){t.Requested=next;t.Stop!.Cancel();}else t.State=next;
+                    break;
+                case "approve" when t.State=="Review" && t.Hash!=null && !t.Busy:
+                    if(t.MetadataReview) t.AllowMetadata=true;
+                    else t.ReviewedHash=t.Hash;
+                    t.State="Queued";break;
+                case "resume" or "retry" when !t.Busy && t.State is "Paused" or "Failed" or "Cancelled" or "Refresh":
+                    t.Renewals=0;t.ActiveSource=0;t.State="Queued";t.Detail="";break;
+                case "renew" when !t.Busy && t.State=="Refresh":
+                    t.Renewals++;
+                    if(replacement!=null){
+                        Guard.Web(replacement);
+                        t.Sources=[replacement];t.ActiveSource=0;t.State="Queued";t.Detail="";
+                    } else if(t.Renewals>=3){t.State="Failed";t.Detail="Refresh failed. Check the host in your browser.";}
+                    else t.RetryAt=DateTime.UtcNow.AddSeconds(45);
+                    break;
+                case "extract" when !t.Busy && t.State=="Complete" && t.ExtractionFailed && !t.RepairCheckFailed && t.FromOnlineFix && Settings.ExtractOnlineFix:
+                    t.Unpacked=false;t.ExtractionFailed=false;t.Detail="Waiting to extract";break;
+                case "remove" when !t.Busy:
+                    state.Items.Remove(t);break;
+                default:throw new InvalidDataException("Action unavailable");
+            }
+    }
+    public void Tick(){
+        lock(gate){
+            var now=Stopwatch.GetTimestamp();
+            double elapsed=Stopwatch.GetElapsedTime(previousTick,now).TotalSeconds;
+            bool sample=elapsed>=0.65;
+            if(sample)previousTick=now;
+            bool window=Settings.CanRun(DateTime.Now.Hour);
+            foreach(var t in state.Items){
+                if(!t.Removing && t.Bytes>0 && t.State=="Downloading") Started(t);
+                if(!t.Torrent && sample){
+                    t.Speed=t.State=="Downloading"?Math.Max(0,(long)((t.Bytes-t.Previous)/elapsed)):0;
+                    t.Previous=t.Bytes;
+                }
+                if((Closing || !window) && t.Busy && t.Requested==null && (Closing || t.State!="Extracting")){
+                    t.Requested="Queued"; t.Stop!.Cancel();
+                }
+            }
+            if((Closing || Stopwatch.GetElapsedTime(checkpoint,now).TotalSeconds>=10) && state.Items.Any(t=>t.Busy)){
+                checkpoint=now;
+                try{Save();}catch(IOException){Notify?.Invoke("Cannot save queue","Check free disk space.");}
+            }
+            if(Closing || !window) return;
+            int available=Settings.FileSlots-state.Items.Count(t=>t.Busy);
+            foreach(var t in state.Items.Where(t=>t.State=="Queued" && !t.Busy && !t.Removing).Take(Math.Max(0,available))){
+                t.Stop=new();t.Requested=null;t.State="Connecting";t.Detail="";
+                t.Previous=t.Bytes;
+                t.Worker=Task.Run(()=>Run(t,t.Stop.Token));
+            }
+            torrentsBusy=state.Items.Count(t=>t.Busy && t.Torrent);
+            hasHttp=state.Items.Any(t=>t.Busy && !t.Torrent);
+            if((Settings.Extract || Settings.ExtractOnlineFix) && !Settings.Gaming && state.Items.All(t=>t.State!="Extracting")){
+                foreach(var group in state.Items.GroupBy(t=>t.Batch)){
+                    if(group.Any(t=>t.Busy || t.Removing || t.State!="Complete")) continue;
+                    bool online=group.Any(t=>t.FromOnlineFix);
+                    if(!(online ? Settings.ExtractOnlineFix : Settings.Extract))continue;
+                    var item=group.FirstOrDefault(t=>!t.Unpacked && !t.ExtractionFailed &&
+                        (t.Torrent?t.HasArchive:Archives.IsFirst(t.Name)));
+                    if(online && (group.Any(t=>!t.FromOnlineFix) || group.Any(t=>t.Unpacked || t.ExtractionFailed)))continue;
+                    if(item==null) continue;
+                    item.State="Extracting";item.Detail="Unpacking archives";item.Stop=new();
+                    item.Worker=Task.Run(()=>Extract(item,item.Stop.Token));
+                    break;
+                }
+            }
+        }
+    }
+
+    async Task Extract(Transfer t,CancellationToken ct){
+        string path=Path.Combine(Folder(t),t.Name);
+        string detail="Extracted";
+        bool failed=false,repairFailed=false;
+        try{
+            if(t.FromOnlineFix){
+                detail=await OnlineExtraction.Extract(OnlineFiles(t),Folder(t),ct);
+            }else if(t.Torrent){
+                var files=Directory.EnumerateFiles(Path.Combine(Folder(t),t.TorrentDirectory),"*",new EnumerationOptions{
+                    RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint
+                }).Where(f=>Archives.IsFirst(Path.GetFileName(f))).ToArray();
+                foreach(var file in files) await Archives.Extract(file,file+".contents",ct);
+            }else await Archives.Extract(path,path+".contents",ct);
+        }
+        catch(OperationCanceledException) when(ct.IsCancellationRequested){
+            lock(gate){t.State="Complete";t.Detail="Extraction deferred";Finish(t);}
+            return;
+        }
+        catch(RepairCheckException error){
+            failed=repairFailed=true;
+            detail=error.Message;
+        }
+        catch(Exception ex){
+            failed=true;
+            detail=ex is InvalidOperationException && ex.Message is "Install WinRAR to unpack encrypted multipart RAR files." or "Game folder already exists. Move it before retrying."
+                ? ex.Message : "Extraction failed. Check volumes, password and space.";
+        }
+        lock(gate){
+            t.Unpacked=!failed;t.ExtractionFailed=failed;t.RepairCheckFailed=repairFailed;
+            t.State="Complete";t.Detail=detail;
+            Finish(t);
+            Alert(t,detail);
+        }
+    }
+    void Started(Transfer t){
+        if(t.StartNotified) return;
+        foreach(var file in state.Items.Where(f=>f.Batch==t.Batch)) file.StartNotified=true;
+        Alert(t,"Download started");
+    }
+    void Alert(Transfer t,string text){if(Settings.Notify && t.Notify && !Settings.Gaming) Notify?.Invoke(text,t.Name);}
+    void Finish(Transfer t){
+        t.Speed=0;t.Streams=0;t.Stop?.Dispose();t.Stop=null;t.Requested=null;t.Worker=null;
+        try{Save();}catch(IOException){Notify?.Invoke("Unable to save queue","Check free disk space.");}
+    }
+
+    async Task Run(Transfer t,CancellationToken ct){
+        string next="Failed",detail="Transfer failed";
+        try{
+            DownloadFolders.EnsureRoot(Root(t));
+            var folder=Folder(t); Guard.SafeDirectory(folder);
+            if(t.Torrent){
+                await torrents.Fetch(t,folder,()=>Settings.Rate==0?0:Math.Max(1,Settings.Rate/
+                    Math.Max(1,torrentsBusy+(hasHttp?1:0))),ct,()=>Settings.Gaming);
+                if(t.State=="Review"){next="Review";detail=t.Detail;return;}
+            } else {
+                int tries=0;
+                while(true){
+                    ct.ThrowIfCancellationRequested();
+                    var options=Settings;
+                    try {await http.Fetch(t,folder,options.Streams,ct,options.Mode==DownloadMode.FullSpeed);break;}
+                    catch(Exception ex) when(!ct.IsCancellationRequested && ex is HttpRequestException or InvalidDataException or EndOfStreamException or OperationCanceledException){
+                        if(++t.ActiveSource<t.Sources.Length){tries=0;continue;}
+                        t.ActiveSource=0;
+                        bool permanent=ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Gone or System.Net.HttpStatusCode.NotFound } or InvalidDataException;
+                        if(!permanent && tries++<2){
+                            t.State="Waiting";await Task.Delay(tries*2000,ct);continue;
+                        }
+                        if(t.NeedsRenewal()){
+                            t.RetryAt=DateTime.UtcNow;next="Refresh";detail="Waiting for browser link renewal";return;
+                        }
+                        throw;
+                    }
+                }
+            }
+            next="Complete";
+            detail=t.Torrent?"Torrent pieces verified":t.Sha256==null?"SHA-256 computed":"SHA-256 verified";
+        } catch(OperationCanceledException){detail="Transfer timed out";}
+          catch(HttpRequestException error){detail=error.StatusCode==null?"Connection failed":"HTTP "+(int)error.StatusCode;}
+          catch(InvalidDataException error){detail=error.Message.Length<160?error.Message:"Invalid data";}
+          catch(UnauthorizedAccessException){detail="Cannot write to the download folder. Check its permissions.";}
+          catch(IOException){detail="File error. Check disk space and destination.";}
+          catch(Exception){detail="Unsupported content or connection failure";}
+        finally{
+            lock(gate){
+                if(t.Requested!=null && next!="Complete"){next=t.Requested;detail="";}
+                if(!t.Removing && next=="Complete") Started(t);
+                t.State=next;t.Detail=detail;Finish(t);
+                if(next is "Review" or "Failed") Alert(t,next=="Review"?"Review torrent before downloading":detail);
+                if(!t.Removing && next=="Complete" && state.Items.Where(x=>x.Batch==t.Batch).All(x=>x.State=="Complete"))
+                    Alert(t,"Download complete");
+            }
+        }
+    }
+}
