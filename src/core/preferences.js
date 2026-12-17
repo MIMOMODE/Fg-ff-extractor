@@ -93,7 +93,7 @@ export function record(job) {
   const edits=job.items.filter(i=>i.checked!==i.preferred);
   const overrides=job.items.length ? Object.fromEntries(edits.slice(0,250).map(i=>[i.name,i.checked])) : job.overrides;
   return {id:job.id,url:source.href,title:job.title.slice(0,260),time:job.time,
-    meta:job.meta,phase:job.phase,submitted:!!job.submitted,total:job.attachmentName?1:selection.length,
+    meta:job.meta,phase:job.phase,submitted:!!job.submitted,native:!!job.nativeBatch,total:job.attachmentName?1:selection.length,
     ready:job.attachmentName?1:selection.filter(i=>i.direct).length,
     packs:job.settings.packs,extras:job.settings.extras,
     overrides,review:!!job.review || edits.length>250};

@@ -48,7 +48,7 @@ sealed partial class HttpTransfers : IDisposable
                 throw new HttpRequestException("No public endpoint");
             }
         }){Timeout=Timeout.InfiniteTimeSpan};
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Korvi/1.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Korvi/{typeof(HttpTransfers).Assembly.GetName().Version!.ToString(2)}");
     }
     public void Dispose()=>client.Dispose();
 

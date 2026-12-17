@@ -163,7 +163,7 @@ async function execute(action) {
     } else {
       job.problem=error.detail || msg("extractFailed");
       job.detail=null;
-      job.phase=error.code==="jdUnknown" ? "jdUnknown" : "failed";
+      job.phase=["jdUnknown","handoffUnknown"].includes(error.code) ? "jdUnknown" : "failed";
       if(["apiLogin","managerOffline"].includes(error.code) && nextGame(line)) line.paused=true;
     }
   } finally {
@@ -343,6 +343,13 @@ async function dispatch(action,sender) {
   if(!job || job.id!==action.id) throw problem("noFiles");
   const item=job.items[action.index];
   switch(action.type){
+    case "fitGirlTorrent": {
+      if(!settings.manager || !job.fitGirlTorrent || job.submitted || action.confirmed!==true ||
+          !job.items.some(i=>i.checked && !i.direct))throw problem("badUrl");
+      job.settings={...job.settings,manager:true};
+      start({type:"fitGirlTorrent"});
+      return;
+    }
     case "openTorrent": {
       const source=job.reviewLinks?.find(s=>s.url===action.url);
       if(!fileHost(source) || !canFollow())throw problem("badUrl");

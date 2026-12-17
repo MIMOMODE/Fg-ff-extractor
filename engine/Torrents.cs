@@ -87,7 +87,9 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
         bool online=page.Host=="online-fix.me" && Regex.IsMatch(page.AbsolutePath,
             @"^/(?:games/)?(?:[\w%-]+/){0,3}\d+-[\w%-]+\.html$",RegexOptions.IgnoreCase);
         bool dodi=page.Host=="dodi-repacks.site" && Regex.IsMatch(page.AbsolutePath,@"^/[\w-]+/?$");
-        if(!input.Torrent || input.Sources.Length!=1 || (!online && !dodi) ||
+        bool fitGirl=page.Host=="fitgirl-repacks.site" && Regex.IsMatch(page.AbsolutePath,@"^/[\w-]+/$") &&
+            input.InfoHash?.Length==40 && input.Sources.Length==1 && input.Sources[0]=="magnet:?xt=urn:btih:"+input.InfoHash;
+        if(!input.Torrent || input.Sources.Length!=1 || (!online && !dodi && !fitGirl) ||
             !page.IsDefaultPort || page.Query!="" || page.Fragment!="" ||
             !input.Name.EndsWith(".torrent",StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Invalid automatic torrent request");
@@ -122,6 +124,17 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
         return game.Length>=2 && (article==game || game==Regex.Replace(article,
             @" (?:complete|limited|deluxe|gold|ultimate|premium|supporter|season pass|standard|collectors|definitive) edition$",""));
     }
+
+    internal static bool FitGirlTitleMatches(string title,string name){
+        const string tag=" [FitGirl Repack]";
+        if(!name.EndsWith(tag,StringComparison.OrdinalIgnoreCase))return false;
+        string article=Regex.Split(title,@"\s+[-–—]\s+v?\d",RegexOptions.IgnoreCase)[0];
+        string game=Canonical(name[..^tag.Length]);
+        string standard=Regex.Replace(article,@"[:\s]+(?:gold|deluxe|complete|ultimate|definitive) edition$","",RegexOptions.IgnoreCase);
+        return game.Length>=3 && (game==Canonical(article) || game==Canonical(standard));
+    }
+    static bool IsFitGirl(Transfer job)=>job.AutomaticArticle!=null &&
+        new Uri(job.AutomaticArticle).Host=="fitgirl-repacks.site";
 
     internal static void CheckAutomaticContent(Torrent torrent,Transfer job){
         if(job.AutomaticArticle==null)return;
@@ -158,6 +171,10 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
                 throw new InvalidDataException("Torrent does not match the selected game folder");
         }else if(page.Host=="online-fix.me" && torrent.Name.EndsWith("_Torrent",StringComparison.OrdinalIgnoreCase)){
             CheckOnlineParts(torrent,job.Title,slug);
+        }else if(page.Host=="fitgirl-repacks.site"){
+            if(job.InfoHash?.Length!=40 || torrent.IsPrivate || !FitGirlTitleMatches(job.Title,torrent.Name) ||
+                !torrent.Files.Any(f=>f.Length>0 && Regex.IsMatch(f.Path,@"^fg-\d+\.bin$",RegexOptions.IgnoreCase)))
+                throw new InvalidDataException("Torrent does not match the selected FitGirl release");
         }else if(page.Host=="dodi-repacks.site"){
             if(!DodiTitleMatches(job.Title,torrent.Name))
                 throw new InvalidDataException("Torrent does not match the selected DODI release");
@@ -193,7 +210,17 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
     // A few older DODI torrents append a web shortcut to the final shared
     // piece. Never publish it as a file. This exception is restricted to
     // hash-bound catalog metadata with the expected flat installer layout.
-    static string? ExcludedShortcut(Torrent meta,Transfer? job){
+    internal static string? ExcludedMember(Torrent meta,Transfer? job){
+        // A verification script can share the last piece with data.
+        // Only isolate this exact filename in a title- and hash-bound FitGirl torrent.
+        if(job!=null && IsFitGirl(job) && job.InfoHash?.Length==40 && meta.Files.Count is >=2 and <=512 &&
+            meta.InfoHashes.V1?.ToHex().Equals(job.InfoHash,StringComparison.OrdinalIgnoreCase)==true &&
+            FitGirlTitleMatches(job.Title,meta.Name)){
+            var files=meta.Files.OrderBy(f=>f.OffsetInTorrent).ToArray();
+            var end=files[^1];
+            if(end.Path=="Verify BIN files before installation.bat" && end.Length is >0 and <=1024 &&
+                end.StartPieceIndex==end.EndPieceIndex && end.StartPieceIndex==files[^2].EndPieceIndex)return end.Path;
+        }
         if(job?.CatalogBytes!=meta.Size || job.InfoHash?.Length!=40 ||
            job.AutomaticArticle==null || new Uri(job.AutomaticArticle).Host!="dodi-repacks.site" ||
            !meta.Name.EndsWith("[DODI Repack]",StringComparison.OrdinalIgnoreCase) ||
@@ -214,7 +241,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
         if(meta.Files.Count is 0 or >50000 || meta.Size<=0 || meta.Size>(1L<<40) || meta.HttpSeeds.Any())
             throw new InvalidDataException("Unsupported torrent or web seed");
         Guard.FileName(meta.Name);
-        var excluded=ExcludedShortcut(meta,job);
+        var excluded=ExcludedMember(meta,job);
         var paths=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var f in meta.Files){
             Guard.PathParts(f.Path);
@@ -359,7 +386,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
         if(new FileInfo(path).Length>8*1024*1024)throw new InvalidDataException("Torrent metadata too large");
         var torrent=Torrent.Load(File.ReadAllBytes(path));
         Identity(torrent,job.Hash,job);
-        var excluded=ExcludedShortcut(torrent,job);
+        var excluded=ExcludedMember(torrent,job);
         return torrent.Files.Where(f=>f.Path!=excluded).Select(f=>f.Path+"   ("+Format.Bytes(f.Length)+")").ToArray();
     }
     public async Task Fetch(Transfer job,string root,Func<int> cap,CancellationToken ct,Func<bool>? gaming=null){
@@ -397,7 +424,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
                 job.TorrentSummary="Magnet info hash: "+expected;
                 return;
             }
-            if(job.CatalogBytes!=null)bytes=await CatalogMetadata(link,job,ct);
+            if(job.CatalogBytes!=null || IsFitGirl(job))bytes=await CatalogMetadata(link,job,ct);
             else{
                 await CheckTrackers(link.AnnounceUrls,ct);
                 using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -410,7 +437,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
             throw new InvalidDataException("Torrent metadata SHA-256 mismatch");
         Torrent torrent=Torrent.Load(bytes);
         var hash=Identity(torrent,job.ReviewedHash??job.InfoHash,job);
-        var excluded=ExcludedShortcut(torrent,job);
+        var excluded=ExcludedMember(torrent,job);
         CheckAutomaticContent(torrent,job);
         if(shared){
             if(torrent.IsPrivate || torrent.Name+".torrent"!=job.Name)
@@ -431,7 +458,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
         job.Size=torrent.Size;
         job.Hash=hash;
         job.TorrentSummary=torrent.Name+"\n"+torrent.Files.Count+" files   •   "+Format.Bytes(torrent.Size)+
-            "\nInfo hash: "+hash+"\n\n"+string.Join("\n",torrent.Files.Take(12).Select(f=>f.Path==excluded?"[Web shortcut excluded]":f.Path))+
+            "\nInfo hash: "+hash+"\n\n"+string.Join("\n",torrent.Files.Take(12).Select(f=>f.Path==excluded?(IsFitGirl(job)?"[Verification script excluded]":"[Web shortcut excluded]"):f.Path))+
             (torrent.Files.Count>12 ? "\n…" : "");
         if(job.AutomaticArticle!=null)job.ReviewedHash=hash;
         if(job.ReviewedHash!=hash){
@@ -443,7 +470,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
         // the verified original on disk and use the public tracker allowlist.
         // A catalog submission can reuse metadata from a pending FileKeeper
         // row. Validate the original bytes first, then replace old trackers.
-        if(fileKeeper || (cached && job.CatalogBytes!=null))
+        if(fileKeeper || (cached && (job.CatalogBytes!=null || IsFitGirl(job))))
             torrent=Torrent.Load(PublicEnvelope(bytes,job,await CatalogTrackers(ct)));
         await CheckTrackers(torrent.AnnounceUrls.SelectMany(t=>t),ct);
         var folder=Path.Combine(root,job.TorrentDirectory);
@@ -459,7 +486,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
                 // starting the engine, even when the transfer is resumed.
                 var file=manager.Files.Single(f=>f.Path==excluded);
                 if(File.Exists(file.DownloadCompleteFullPath) || File.Exists(file.DownloadIncompleteFullPath))
-                    throw new InvalidDataException("Unexpected existing shortcut");
+                    throw new InvalidDataException("Unexpected existing excluded file");
                 var temp=Path.Combine(cache,Guid.NewGuid().ToString("N")+".discard");
                 await manager.MoveFileAsync(file,temp);
                 if(!file.DownloadCompleteFullPath.Equals(temp,StringComparison.OrdinalIgnoreCase) ||
@@ -469,7 +496,7 @@ sealed class Torrents(string cache,HttpTransfers http,Func<DownloadMode>? mode=n
                 await manager.SetFilePriorityAsync(file,Priority.DoNotDownload);
             }
             bool online=job.AutomaticArticle!=null && new Uri(job.AutomaticArticle).Host=="online-fix.me";
-            if((job.CatalogBytes!=null || fileKeeper || online) && manager.Files.Count<=128 &&
+            if((job.CatalogBytes!=null || fileKeeper || online || IsFitGirl(job)) && manager.Files.Count<=128 &&
                new DriveInfo(Path.GetPathRoot(folder)!).DriveFormat=="NTFS"){
                 foreach(var file in manager.Files){
                     if(SparseParts.IsDataFile(file.Path,file.Length,online) &&

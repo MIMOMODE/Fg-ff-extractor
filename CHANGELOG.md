@@ -1,5 +1,15 @@
 # Release history
 
+## 1.1 · Grouped downloads and queue confirmation
+
+[Download Korvi 1.1](https://github.com/MIMOMODE/korvi/releases/tag/v1.1) · [Release notes and verification](docs/RELEASE-1.1.md)
+
+- Collapse a multipart batch into one row with combined progress and speed. Expand it to manage individual files.
+- Drag from empty space to select several rows. Hold Ctrl to add to the selection.
+- Check the batch ID and file count in Korvi Manager after sending. The extension shows **Send unconfirmed** if it cannot verify the transfer.
+- Open Extensions directly in Opera and Opera GX during installation, including when the browser starts closed. Retry from setup if needed.
+- Offer **Use torrent** when direct links are incomplete and the FitGirl page provides one matching torrent. This sends the whole torrent only after confirmation.
+
 ## 1.0 · Windows x64 and browser extension
 
 [Download the release](https://github.com/MIMOMODE/korvi/releases/tag/v1.0) · [Setup and first download](README.md) · [Release notes](docs/RELEASE-1.0.md)

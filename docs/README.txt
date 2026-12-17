@@ -1,4 +1,4 @@
-Korvi 1.0  |  Windows x64
+Korvi 1.1  |  Windows x64
 English / العربية / Français (LIS-MOI.txt)
 
 BEFORE YOU START
@@ -9,7 +9,7 @@ Peers can see your IP address and receive data. Turn this off in the
 extension's Settings before adding a page if you want to review it.
 Hashes cannot prove a file is safe. Leave blocked files in quarantine.
 For illustrated instructions and the verification steps, visit
-https://github.com/MIMOMODE/korvi/releases/tag/v1.0
+https://github.com/MIMOMODE/korvi/releases/tag/v1.1
 
 WHAT CHANGED
 
@@ -22,12 +22,13 @@ manager from the tray before upgrading, then reload the browser extension.
 
 GET STARTED
 
-1. Download Korvi-Manager-v1.0-setup.exe. Exit any running Korvi Manager
+1. Download Korvi-Manager-v1.1-setup.exe. Exit any running Korvi Manager
    from its tray menu. The release notes include the SHA-256 and project
    signature. The EXE has no Windows Authenticode signature.
 2. Choose Chrome, Opera or Firefox from the Browser dropdown. For Opera
    GX, choose Opera. Click Install and open, then Copy path.
-3. For Chrome or Opera, open chrome://extensions/ or opera://extensions/.
+3. Chrome and Opera open Extensions automatically. If needed, enter
+   chrome://extensions/ or opera://extensions/ in the address bar.
    Enable Developer mode, click Load unpacked and select the copied folder.
    %LOCALAPPDATA%\Korvi\extension
    For Firefox, open about:debugging#/runtime/this-firefox and click Load
@@ -44,6 +45,11 @@ Paste one article in Extract, click the button on a supported game page
 or enter up to 40 articles in Queue, one per line. Check your language
 and optional file preferences. FitGirl volume recovery uses matching
 FileKeeper and DataNodes links. Keep the browser open for link renewal.
+A batch appears as one row in Korvi Manager. Click its arrow to see each
+file. Drag from empty space to select several rows. Hold Ctrl while
+dragging to add to the selection. If the extension says Send unconfirmed,
+check the manager queue before sending again.
+
 With Korvi Manager, Auto-start torrents is on by default for new DODI
 and Online-Fix articles. One matching torrent or magnet starts after
 validation. You can turn it off to wait for Start in Korvi Manager. Archive
@@ -141,11 +147,12 @@ Remove the extension in your browser. This preserves files and settings.
 يخفض وضع اللعب الأولوية ويحدّ السرعة ويؤجل فك الضغط. يمكنك تعديل
 الحد وتغيير سلوك إغلاق النافذة من الإعدادات. لكل لعبة جديدة مجلد باسمها.
 
-حمّل Korvi-Manager-v1.0-setup.exe فقط. أغلق المدير من منطقة الإعلام
+حمّل Korvi-Manager-v1.1-setup.exe فقط. أغلق المدير من منطقة الإعلام
 إن كان يعمل. من قائمة Browser اختر Chrome أو Opera أو Firefox، ثم
 اضغط Install and open وبعدها Copy path لنسخ المسار. اختر Opera لمتصفح Opera GX.
-في كروم أو أوبرا افتح chrome://extensions/ أو opera://extensions/ وفعّل
-وضع المطوّر. اختر تحميل إضافة غير مضغوطة والصق مسار المجلد ثم أكّد الاختيار.
+تُفتح صفحة الإضافات تلقائيًا في كروم وأوبرا. إذا لم تفتح، اكتب
+chrome://extensions/ أو opera://extensions/ في شريط العنوان.
+فعّل وضع المطوّر، واختر تحميل إضافة غير مضغوطة والصق مسار المجلد ثم أكّد الاختيار.
 %LOCALAPPDATA%\Korvi\extension
 في فايرفوكس افتح about:debugging#/runtime/this-firefox واختر تحميل إضافة
 مؤقتة. الصق مسار الملف واضغط فتح. الإضافة غير موقّعة من موزيلا، لذا أعد
@@ -159,6 +166,11 @@ Remove the extension in your browser. This preserves files and settings.
 أو أضف حتى 40 رابطًا في الطابور، رابطًا في كل سطر. اترك المتصفح مفتوحًا
 لتجديد الروابط المدعومة. قد تتطلب بعض الصفحات تسجيل الدخول أو مراجعة
 روابط وسيطة. احذر الإعلانات وبرامج التثبيت المجهولة.
+يظهر كل تنزيل متعدد الملفات في صف واحد. اضغط على السهم لرؤية الملفات.
+اسحب من مساحة فارغة لتحديد عدة صفوف، واضغط باستمرار على Ctrl لإضافتها
+إلى التحديد. إذا ظهرت رسالة «إرسال غير مؤكد»، تحقّق من طابور التنزيل
+في المدير قبل إعادة الإرسال.
+
 خيار «بدء التورنت تلقائيًا» مفعّل افتراضيًا مع مدير Korvi. عند استخراج
 مقالة جديدة من DODI أو Online-Fix، يبدأ تنزيل التورنت المطابق بعد التحقق
 منه. عطّل الخيار إن كنت تفضّل الضغط على زر البدء بنفسك. للملفات المضغوطة

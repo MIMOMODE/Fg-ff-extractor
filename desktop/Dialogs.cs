@@ -5,7 +5,7 @@ namespace Korvi;
 
 sealed partial class Window
 {
-    static bool CanPause(Transfer t)=>t.State is "Queued" or "Waiting" or "Connecting" or "Downloading" or "Checking" or "Refresh" or "Metadata";
+    internal static bool CanPause(Transfer t)=>t.State is "Queued" or "Waiting" or "Connecting" or "Downloading" or "Checking" or "Refresh" or "Metadata";
     static bool Allowed(Transfer t,string cmd)=>!t.Removing && cmd switch{
         "pause"=>CanPause(t),"resume"=>t.State=="Paused","retry"=>t.State is "Failed" or "Cancelled",
         "remove" or "delete"=>true,
@@ -31,7 +31,7 @@ sealed partial class Window
                 case "review":Review(item);return;
                 case "menu":ShowActions(item);return;
             }
-            var selected=list.SelectedItems.Cast<Transfer>().ToArray();
+            var selected=list.SelectedFiles();
             if(!selected.Contains(item))selected=[item];
             selected=selected.Where(t=>Allowed(t,command)).ToArray();
             if(selected.Length==0)return;
@@ -49,7 +49,7 @@ sealed partial class Window
         menu.ShowImageMargin=false;menu.Font=Face(Px(14));
         menu.BackColor=Raised;menu.ForeColor=Paper;
         menu.Renderer=new DarkMenu();
-        var selection=list.SelectedItems.Cast<Transfer>().ToArray();
+        var selection=list.SelectedFiles();
         if(!selection.Contains(item))selection=[item];
         void Option(string name,string command,bool group=false){
             var many=selection.Count(t=>Allowed(t,command));
@@ -67,7 +67,7 @@ sealed partial class Window
         Option("Delete download and files…","delete",true);
         var location=Cursor.Position;
         if(!list.RectangleToScreen(list.ClientRectangle).Contains(location))
-            location=list.PointToScreen(new Point(list.Width-150,list.GetItemRectangle(list.Items.IndexOf(item)).Top+10));
+            location=list.PointToScreen(new Point(list.Width-150,list.GetItemRectangle(list.IndexOfFile(item)).Top+10));
         menu.Show(location);
     }
     sealed class DarkMenu:ToolStripProfessionalRenderer{

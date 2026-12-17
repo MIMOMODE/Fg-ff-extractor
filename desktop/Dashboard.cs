@@ -75,7 +75,7 @@ sealed class SpeedChart:Control
 
 // The native list box handles scrolling, multi-select and keyboard navigation.
 // Owner drawing keeps the UI cost proportional to visible rows.
-sealed class TransferList:ListBox
+sealed partial class TransferList:ListBox
 {
     public event Action<Transfer,string>? Command;
     int hot=-1,slot=-1;
@@ -90,32 +90,21 @@ sealed class TransferList:ListBox
         DrawMode=DrawMode.OwnerDrawFixed;
         ItemHeight=68;AccessibleName="Download files";
         Font=Face(14);
+        scroll.Tick+=(_,_)=>ScrollDrag();
     }
     public void Sync(Transfer[] files){
-        bool changed=Items.Count!=files.Length;
-        for(int i=0;!changed && i<files.Length;i++)changed=!ReferenceEquals(files[i],Items[i]);
-        if(changed){
-            int previousTop=TopIndex;
-            var keep=SelectedItems.Cast<Transfer>().ToHashSet();
-            BeginUpdate();
-            try{
-                Items.Clear();Items.AddRange(files);
-                for(int i=0;i<files.Length;i++)if(keep.Contains(files[i]))SetSelected(i,true);
-                if(files.Length>0)TopIndex=Math.Clamp(previousTop,0,files.Length-1);
-                hot=slot=-1;painted.Clear();
-            }finally{EndUpdate();}
-            Invalidate();
-            return;
+        if(!visibleFiles.AsSpan().SequenceEqual(files)){
+            Rebuild(files);return;
         }
-        if(!Visible || files.Length==0)return;
+        if(!Visible || Items.Count==0)return;
         int top=TopIndex;
-        int end=Math.Min(files.Length,top+ClientSize.Height/ItemHeight+1);
+        int end=Math.Min(Items.Count,top+ClientSize.Height/ItemHeight+1);
         for(int i=Math.Max(0,top);i<end;i++){
-            var next=Snapshot(files[i]);
+            var next=Current(Items[i]!);
             bool known=painted.TryGetValue(i,out var prior);
             if(known && next==prior)continue;
             var area=GetItemRectangle(i);
-            if(known && prior.State==next.State && prior.Removing==next.Removing){
+            if(known && prior.State==next.State && prior.Removing==next.Removing && (Items[i] is not Bundle || prior.Detail==next.Detail)){
                 // Leave the name, selection, hover buttons and scroll position alone.
                 int left=(int)(area.Width*.426f);
                 area=Rectangle.FromLTRB(left,area.Top,area.Right-115*DeviceDpi/96,area.Bottom);
@@ -134,7 +123,7 @@ sealed class TransferList:ListBox
         var op=Slot(e.X*96f/DeviceDpi,ClientSize.Width*96f/DeviceDpi);
         if(row==hot && slot==op)return;
         int before=hot;
-        hot=row;slot=op;Cursor=op>=0 && row>=0?Cursors.Hand:Cursors.Default;
+        hot=row;slot=op;Cursor=row>=0 && (op>=0 || Items[row] is Bundle && e.X<61*DeviceDpi/96)?Cursors.Hand:Cursors.Default;
         if(before>=0 && before<Items.Count)Invalidate(GetItemRectangle(before));
         if(hot>=0)Invalidate(GetItemRectangle(hot));
     }
@@ -154,17 +143,32 @@ sealed class TransferList:ListBox
         base.OnMouseUp(e);
         var i=IndexFromPoint(e.Location);
         if(i<0 || e.Button is not (MouseButtons.Left or MouseButtons.Right))return;
-        var t=(Transfer)Items[i]!;
+        var group=Items[i] as Bundle;
+        var t=First(Items[i]!);
         var pos=Slot(e.X*96f/DeviceDpi,ClientSize.Width*96f/DeviceDpi);
         if(e.Button==MouseButtons.Right || pos==2)Command?.Invoke(t,"menu");
         else if(pos==1)Command?.Invoke(t,"folder");
-        else if(pos==0)Command?.Invoke(t,DefaultAction(t));
+        else if(pos==0){
+            var cmd=group==null?DefaultAction(t):GroupAction(group);
+            if(cmd=="toggle")Toggle(i);else Command?.Invoke(t,cmd);
+        }
     }
     protected override void OnDoubleClick(EventArgs e){
-        if(SelectedItem is Transfer t && slot<0)Command?.Invoke(t,t.State=="Review"?"review":"details");
+        if(slot<0 && SelectedItem is Bundle)Toggle(SelectedIndex);
+        else if(SelectedItem is Transfer t && slot<0)Command?.Invoke(t,t.State=="Review"?"review":"details");
         base.OnDoubleClick(e);
     }
     protected override void OnKeyDown(KeyEventArgs e){
+        if(e.KeyCode==Keys.Escape && origin!=null){FinishDrag();e.SuppressKeyPress=true;return;}
+        if(SelectedItem is Bundle group && e.KeyCode is Keys.Right or Keys.Left or Keys.Enter or Keys.Space or Keys.Delete or Keys.Apps){
+            var key=e.KeyCode;
+            var action=key switch{Keys.Delete=>"delete",Keys.Apps=>"menu",Keys.Space=>GroupAction(group),_=>"toggle"};
+            if(action!="toggle")Command?.Invoke(group.First,action);
+            else if(key is Keys.Enter or Keys.Space || (key==Keys.Left)==expanded.Contains(group.First.Batch)){
+                var index=SelectedIndex;Toggle(index);SelectedIndex=index;
+            }
+            e.SuppressKeyPress=true;return;
+        }
         if(e.Control && e.KeyCode==Keys.A){
             BeginUpdate();for(int i=0;i<Items.Count;i++)SetSelected(i,true);EndUpdate();
             e.SuppressKeyPress=true;return;
@@ -177,8 +181,10 @@ sealed class TransferList:ListBox
     }
     protected override void OnDrawItem(DrawItemEventArgs e){
         if(e.Index<0 || e.Index>=Items.Count)return;
-        var t=(Transfer)Items[e.Index]!;
-        var frame=Snapshot(t);
+        var row=Items[e.Index]!;
+        var group=row as Bundle;
+        var t=First(row);
+        var frame=Current(row);
         painted[e.Index]=frame;
         using var buffer=BufferedGraphicsManager.Current.Allocate(e.Graphics,e.Bounds);
         var g=buffer.Graphics;
@@ -187,22 +193,27 @@ sealed class TransferList:ListBox
         var selected=(e.State&DrawItemState.Selected)!=0;
         var hover=hot==e.Index;
         var color=frame.State switch{
-            "Complete"=>Mint,"Review" or "Refresh" or "Paused"=>Gold,"Failed"=>Red,
+            "Complete"=>Mint,"Review" or "Refresh" or "Paused"=>Gold,"Failed" or "Attention"=>Red,
             "Cancelled" or "Queued"=>Muted,_=>Lilac
         };
-        g.Clear(selected?Hex(0x26243e):hover?Ink.Panel:Back);
+        g.Clear(selected?Hex(0x26243e):hover?Ink.Panel:group!=null?Hex(0x181a28):Back);
         if(selected)g.Box(0,12,3,h-24,1,Lilac);
         g.Line(0,h-1,w,h-1,Edge);
-        g.Box(12,14,39,39,10,Blend(Ink.Panel,color,.09f));
-        g.IconAt(t.Torrent?"torrent":Archives.IsFirst(t.Name)||t.Name.EndsWith(".rar",StringComparison.OrdinalIgnoreCase)?"archive":"file",21,23,21,color);
         float progress=w*.427f,stats=w*.669f;
-        g.TextAt(t.Name,62,9,progress-82,24,14,Paper,true);
-        g.TextAt(t.FolderName??t.Title,62,32,progress-82,22,12,Muted);
+        bool child=group==null && children.Contains(t);
+        float xIcon=child?37:group!=null?34:12;
+        if(group!=null)g.IconAt(expanded.Contains(t.Batch)?"collapse":"expand",10,24,18,Lilac);
+        if(child)g.Line(19,0,19,h,Edge);
+        g.Box(xIcon,14,39,39,10,Blend(Ink.Panel,group!=null?Lilac:color,.13f));
+        string icon=group!=null?"folder":t.Torrent?"torrent":Archives.IsFirst(t.Name)||t.Name.EndsWith(".rar",StringComparison.OrdinalIgnoreCase)?"archive":"file";
+        g.IconAt(icon,xIcon+9,23,21,group!=null?Lilac:color);
+        g.TextAt(group!=null?t.Title:t.Name,xIcon+50,9,progress-xIcon-70,24,14,Paper,true);
+        g.TextAt(group!=null?frame.Detail:t.FolderName??t.Title,xIcon+50,32,progress-xIcon-70,22,12,group!=null?Lilac:Muted);
         float bar=stats-progress-30;
-        bool checking=t.Torrent && frame.State=="Checking";
-        double pct=checking?frame.Check:frame.Size>0?Math.Clamp(100.0*frame.Bytes/frame.Size,0,100):-1;
-        string label=frame.Removing?"Removing…":t.RepairCheckFailed?"Repair failed":t.ExtractionFailed?"Unpack failed":frame.Mirror?"Web mirror":frame.State;
-        g.TextAt(label,progress,9,bar-54,22,13,t.ExtractionFailed?Red:color,true);
+        bool checking=group==null && t.Torrent && frame.State=="Checking";
+        double pct=checking || (group!=null && frame.Size<=0)?frame.Check:frame.Size>0?Math.Clamp(100.0*frame.Bytes/frame.Size,0,100):-1;
+        string label=frame.Removing?"Removing…":group!=null?frame.State:t.RepairCheckFailed?"Repair failed":t.ExtractionFailed?"Unpack failed":frame.Mirror?"Web mirror":frame.State;
+        g.TextAt(label,progress,9,bar-54,22,13,group==null && t.ExtractionFailed?Red:color,true);
         g.TextAt(pct>=0?$"{pct:0.#}%":"—",progress+bar-54,9,54,22,12,Soft,true,StringAlignment.Far);
         g.Box(progress+2,40,bar-2,5,3,Hex(0x343747));
         if(pct>0)g.Box(progress+2,40,(float)(pct/100)*(bar-2),5,3,color);
@@ -215,13 +226,13 @@ sealed class TransferList:ListBox
             g.TextAt(Korvi.Format.Bytes(frame.Speed)+"/s",stats,33,available*.52f,20,12,Mint);
             g.TextAt("ETA "+Korvi.Format.Eta(frame.Size,frame.Bytes,frame.Speed),stats+available*.48f,33,available*.52f,20,12,Soft,false,StringAlignment.Far);
         }else{
-            string detail=frame.Removing?"Please wait":checking?"Verifying pieces":frame.State=="Paused"?"Paused":
+            string detail=frame.Removing?"Please wait":group!=null?(expanded.Contains(t.Batch)?"Hide files":"Show files"):checking?"Verifying pieces":frame.State=="Paused"?"Paused":
                 frame.Detail==""?t.Torrent?"BitTorrent":"HTTPS":frame.Detail;
             g.TextAt(detail,stats,33,available,20,12,Muted);
         }
-        string action=DefaultAction(t);
+        string action=group==null?DefaultAction(t):GroupAction(group);
         for(int j=0;j<3;j++){
-            string glyph=j==2?"more":j==1?"folder":action switch{"details"=>"info","review"=>"check",_=>action};
+            string glyph=j==2?"more":j==1?"folder":action switch{"details"=>"info","review"=>"check","toggle"=>expanded.Contains(t.Batch)?"collapse":"expand",_=>action};
             float x=w-113+38*j;
             if(hover && slot==j)g.Box(x,17,32,32,8,Hex(0x38394f));
             g.IconAt(glyph,x+7,24,18,j==0 && action!="details"?color:Soft);

@@ -126,10 +126,12 @@ sealed partial class Manager
             if(!cache || !Present(metadata) || new FileInfo(metadata).Length>8*1024*1024)
                 throw new IOException("The reviewed torrent file list is unavailable.");
             var torrent=Torrent.Load(File.ReadAllBytes(metadata));
-            Torrents.Identity(torrent,job.ReviewedHash);
+            Torrents.Identity(torrent,job.ReviewedHash,job);
+            var excluded=Torrents.ExcludedMember(torrent,job);
             var basePath=torrent.Files.Count==1?root:Path.Combine(root,torrent.Name);
             var parents=new HashSet<string>(StringComparer.OrdinalIgnoreCase){root};
             foreach(var file in torrent.Files){
+                if(file.Path==excluded)continue;
                 var path=Path.Combine(basePath,file.Path);
                 var parent=Path.GetDirectoryName(path)!;
                 if(!PlainFolder(parent))continue;

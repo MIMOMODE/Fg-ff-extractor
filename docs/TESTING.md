@@ -1,23 +1,23 @@
 # Korvi test results
 
-## 1.0 release checks
+## 1.1 release checks
 
 The release build was tested on Windows x64 with Node.js 24.20.0 and .NET SDK 10.0.405. [Reproduce the build](RELEASING.md) or [try the sample download](../README.md#try-a-small-download).
 
 | Check | Result |
 | --- | --- |
-| Extension inventory and automated tests | 148 passed, none skipped |
-| Desktop engine and installer | 272 assertions passed |
+| Extension inventory and automated tests | 151 passed, none skipped |
+| Desktop engine and installer | 281 assertions passed |
 | One-file setup | Checked the extracted file inventory, native host manifest, repeat installation, locked files, rollback, newer extensions and preservation of existing data in an isolated installation directory |
 | Browser selector | Checked all three choices, pinned browser identities, the copied path, browser-specific native host manifests, switching between browsers and missing-browser instructions. File tests use a test registration callback. |
-| Browser launch | Tested Chrome, Opera GX and Firefox in separate test profiles. With Opera GX closed, setup opened the local guide and displayed the extension path. Clicking **Open Opera** again while the browser was running also opened the guide. A simulated launch exception with no message left **Copy path** and **Open Opera** available. Retrying did not repeat the installation. |
-| Firefox | The Firefox 162 test runtime loaded the temporary add-on, registered its content script and displayed the popup in English and Arabic. The test copy used a helper to open the popup. Firefox removes temporary add-ons at restart. |
-| Desktop window | Layout, stable progress updates, search, filters, extraction settings, modes, deletion, close preference, tray and exit passed |
+| Opera GX | An isolated installation and a fresh browser profile reached the visible Extensions page with its toolbar. A second launch reached the same page in the running browser. A simulated launch error preserved **Copy path** and **Open Opera**. Retry did not reinstall the app. |
+| Browser packages | Verified the Chromium and Firefox manifests, identities and setup screens. The live Firefox 162 popup check in English and Arabic was on 1.0. Firefox removes temporary add-ons at restart. |
+| Desktop window | Group expansion and collapse, drag selection, stable progress updates, layout, search, filters, extraction settings, modes, deletion, close preference, tray and exit passed |
 | Packaged extension in Chromium | Verified the extension ID, version, default automation switches, extraction of four simulated parts, queue input and English, French and Arabic layouts in a temporary profile |
-| Windows download engine | The W3C sample PDF completed with its expected SHA-256 and size of 13,264 bytes in an isolated library |
+| Queue confirmation | Tested a matching batch, a missing batch, a mismatched file count and a lost reply. The extension checks Manager before reporting a successful handoff. |
 | Release packaging | Extension ZIP, installer and suite matched the build and passed SHA-256 and project signature checks. Altered bytes failed signature verification. |
 
-**Coverage limits.** The browser screenshots use simulated data. The desktop example checks an HTTPS transfer. Neither test exercises every live host. The release checks did not repeat a full Windows reboot, a fresh Edge installation or an end-to-end transfer with a real MyJDownloader account. Results from earlier builds appear below.
+**Coverage limits.** The screenshots use simulated data. The desktop HTTPS example completed on 1.0 with the expected SHA-256 and size of 13,264 bytes. A live multipart batch transferred data during development of 1.1. A separate optional torrent test reached metadata and connected to peers but ended before a verified piece was received. These checks cover a sample of hosts. The release checks did not repeat a full Windows reboot, a fresh Edge installation or an end-to-end transfer with a real MyJDownloader account. Results from earlier builds appear below.
 
 ## Earlier integration runs
 

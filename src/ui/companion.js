@@ -93,7 +93,7 @@ function queueRow(entry,index,first){
   const title=element("strong","",friendlyTitle(game.title));
   title.dir="auto";
   title.title=game.title;
-  const state=element("div","date",label(game.phase));
+  const state=element("div","date",label(game.phase,game.native || game.nativeBatch));
   const download=monitor.transfers.find(item=>item.id===entry.id);
   if(download && !monitor.problemKey && (download.state==="downloading" || download.state==="downloadDone")){
     state.textContent=t(download.state);

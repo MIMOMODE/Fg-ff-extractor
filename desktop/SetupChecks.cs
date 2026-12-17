@@ -10,7 +10,7 @@ static partial class Checks
 {
     static async Task CheckSetup(string parent){
         var root=Path.Combine(parent,"Korvi setup é & tests","Korvi");
-        var source=Path.Combine(parent,"Korvi-Manager-v1.0-setup (2).exe");
+        var source=Path.Combine(parent,"Korvi-Manager-v1.1-setup (2).exe");
         var folder=Path.Combine(root,"extension");
         var manifest=Path.Combine(folder,"manifest.json");
         var exe=Path.Combine(root,"bin","Korvi.Manager.exe");
@@ -18,7 +18,7 @@ static partial class Checks
         var saved=Path.Combine(root,"data","library.v2");
         var marker=Path.Combine(folder,"user.txt");
         File.WriteAllText(source,"manager fixture");
-        Expect(SetupPackage.IsInstaller(source) && SetupPackage.IsInstaller("Korvi-Manager-v1.0-setup.exe") &&
+        Expect(SetupPackage.IsInstaller(source) && SetupPackage.IsInstaller("Korvi-Manager-v1.1-setup.exe") &&
             !SetupPackage.IsInstaller("Korvi.Manager.exe") && !SetupPackage.IsInstaller("other-setup.exe.txt"),"Installer detects duplicate download filenames");
         int registrations=0;
         SetupPackage.InstallInto(root,source,()=>registrations++);
@@ -72,25 +72,35 @@ static partial class Checks
         Expect(Directory.Exists(operaPath) && File.Exists(Path.Combine(operaPath,"manifest.json")) &&
             File.ReadAllBytes(fx).AsSpan().SequenceEqual(prev),"Opera and Firefox have separate folders");
         var operaHelp=File.ReadAllText(Path.Combine(ffRoot,SetupBrowser.Opera.Guide()));
-        Expect(operaHelp.Contains("Ctrl+Shift+E") && operaHelp.Contains("opera://extensions/") &&
-            operaHelp.Contains("Load unpacked") && !operaHelp.Contains("chrome://"),"Opera guide uses the Extensions shortcut and fallback address");
+        Expect(operaHelp.Contains("opera://extensions/") && operaHelp.Contains("Load unpacked") &&
+            !operaHelp.Contains("Ctrl+Shift+E") && !operaHelp.Contains("chrome://"),"Opera guide explains the address fallback without requiring a shortcut");
         string operaExe=Path.Combine(parent,"Opera GX","opera.exe");
         var launches=new List<System.Diagnostics.ProcessStartInfo>();
-        var startOpera=BrowserSetup.Launch(SetupBrowser.Opera,root,operaExe,default,info=>{
-            launches.Add(info);return true;
-        });
-        Expect(startOpera.IsCompletedSuccessfully && await startOpera && launches.Count==1,
-            "Opera cold start finishes without waiting on the browser UI");
+        Expect(!await BrowserSetup.Launch(SetupBrowser.Opera,root,operaExe,default,info=>{
+            launches.Add(info);return false;
+        }),"Missing Opera process leaves manual instructions available");
         var info=launches.Single();
         var guideUrl=new Uri(info.ArgumentList.Last());
         Expect(info.FileName==operaExe && !info.UseShellExecute && info.ArgumentList.Count==2 &&
-            info.ArgumentList[0]=="--new-window" && guideUrl.IsFile && guideUrl.Fragment.Length==0 &&
-            guideUrl.LocalPath==Path.Combine(root,"Opera setup.html"),"Pass the encoded local guide as one argument to Opera GX");
-        Expect(!await BrowserSetup.Launch(SetupBrowser.Opera,root,operaExe,default,_=>false),
-            "Missing Opera process leaves manual instructions available");
+            info.ArgumentList[0]=="--new-window" && guideUrl.IsFile && Guid.TryParseExact(guideUrl.Fragment[1..],"N",out _) &&
+            guideUrl.LocalPath==Path.Combine(root,"Opera setup.html"),"Start Opera GX in its own window with a unique local URL");
+        using var closed=new CancellationTokenSource();
+        await Reject(()=>BrowserSetup.Launch(SetupBrowser.Opera,root,operaExe,closed.Token,info=>{
+            launches.Add(info);closed.Cancel();return true;
+        }),"Closing the installer during Opera startup stops navigation");
+        var retryUrl=launches.Last().ArgumentList.Last();
+        Expect(BrowserSetup.SameAddress(Uri.UnescapeDataString(retryUrl),retryUrl) &&
+            !BrowserSetup.SameAddress(guideUrl.AbsoluteUri,retryUrl) &&
+            !BrowserSetup.SameAddress(retryUrl+"x",retryUrl),"Never navigate a previous or edited Opera guide");
+        Expect(BrowserSetup.IsOperaExtensions(SetupBrowser.Opera.Address()) && BrowserSetup.IsOperaExtensions("chrome://extensions") &&
+            BrowserSetup.IsOperaExtensions("chrome://extensions/") && BrowserSetup.IsOperaExtensions("opera://extensions"),
+            "Recognize Opera’s committed Extensions address in both display formats");
+        Expect(!BrowserSetup.IsOperaExtensions(null) && !BrowserSetup.IsOperaExtensions(retryUrl) &&
+            !BrowserSetup.IsOperaExtensions("https://extensions/") && !BrowserSetup.IsOperaExtensions("opera://extensions.example.org/") &&
+            !BrowserSetup.IsOperaExtensions("chrome://extensions/other"),"Reject guide pages, lookalike addresses and unrelated tabs");
         await Reject(()=>BrowserSetup.Launch(SetupBrowser.Opera,root,operaExe,new CancellationToken(true),
             info=>{launches.Add(info);return true;}),"Cancelled setup prevents opening Opera");
-        Expect(launches.Count==1,"Cancelled launch created no additional browser window");
+        Expect(launches.Count==2,"Cancelled launch created no additional browser window");
         const string recovery="Reopen the installer.";
         Expect(Program.ErrorText(new Exception(" \t"),recovery).Contains(recovery) &&
             Program.ErrorText(new Exception("\0"),recovery).Contains("0x") &&

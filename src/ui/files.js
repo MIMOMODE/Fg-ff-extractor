@@ -5,7 +5,7 @@ import {active} from "../core/preferences.js";
 
 const $=id=>document.getElementById(id);
 export const translate=x=>x?.key ? t(x.key,...(x.args || []).map(translate)) : String(x ?? "");
-export const label=phase=>t(({sent:"sentTitle",recovering:"recoveryTitle",failed:"jobFailed",
+export const label=(phase,native=false)=>native && phase==="sent"?t("managerSent"):t(({sent:"sentTitle",recovering:"recoveryTitle",failed:"jobFailed",
   jdWait:"jdTitle",jdUnknown:"unconfirmed"})[phase] || phase);
 
 const provider={filekeeper:"FileKeeper",datanodes:"DataNodes"};
@@ -123,7 +123,7 @@ export function renderHistory(recent,current,lang) {
     const meta=document.createElement("div");
     meta.className="date";
     const date=new Date(record.time).toLocaleDateString(lang,{day:"numeric",month:"short"});
-    meta.textContent=[date,active(record.phase)&&record.id!==current?.id?t("paused"):label(record.phase),record.ready+"/"+record.total].join(" · ");
+    meta.textContent=[date,active(record.phase)&&record.id!==current?.id?t("paused"):label(record.phase,record.native),record.ready+"/"+record.total].join(" · ");
     info.append(title,meta);
     const restore=document.createElement("button");
     restore.className="mini restore";

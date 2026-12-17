@@ -66,7 +66,7 @@ sealed partial class Window:Form
         list.Command+=Execute;
         search.TextChanged+=(_,_)=>Render();
         hints.SetToolTip(search,"Search by file or game name  •  Ctrl+F");
-        hints.SetToolTip(list,"Double-click for details. Right-click for actions. Ctrl or Shift selects multiple files.");
+        hints.SetToolTip(list,"Click the arrow to show files. Drag from empty space or the left margin to select. Ctrl adds files.");
         tray=new(){Icon=Icon,Text="Korvi Manager",Visible=true,ContextMenuStrip=new()};
         tray.DoubleClick+=(_,_)=>Reveal();
         tray.ContextMenuStrip.Items.Add("Show manager",null,(_,_)=>Reveal());

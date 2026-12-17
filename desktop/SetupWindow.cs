@@ -180,9 +180,7 @@ internal sealed class SetupWindow:Form
         if(IsDisposed || Disposing)return;
         status.Text=!opened
             ? $"Korvi is installed. Open {selected} and enter {selected.Address()} in the address bar."
-            : selected==SetupBrowser.Opera
-                ? $"In Opera, Ctrl+Shift+E opens {selected.Address()}"
-                : $"{selected} page   ·   {selected.Address()}";
+            : $"{selected} page   ·   {selected.Address()}";
     }
     void CopyPath(){
         try{

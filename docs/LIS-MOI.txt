@@ -1,4 +1,4 @@
-Korvi 1.0  |  Windows x64
+Korvi 1.1  |  Windows x64
 
 AVANT DE COMMENCER
 
@@ -9,7 +9,7 @@ le démarrage automatique des torrents dans les réglages de l’extension
 avant d’ajouter une fiche si tu veux la vérifier. Une empreinte correcte
 ne garantit pas la sécurité du fichier. Laisse les fichiers bloqués en
 quarantaine. Consulte le guide illustré pour vérifier le téléchargement.
-https://github.com/MIMOMODE/korvi/releases/tag/v1.0
+https://github.com/MIMOMODE/korvi/releases/tag/v1.1
 
 NOUVEAUTÉS
 
@@ -24,23 +24,25 @@ l’extension dans le navigateur.
 
 INSTALLATION
 
-1. Télécharge Korvi-Manager-v1.0-setup.exe. Quitte Korvi Manager depuis
+1. Télécharge Korvi-Manager-v1.1-setup.exe. Quitte Korvi Manager depuis
    la zone de notification s’il est ouvert. La page de la version indique
    l’empreinte SHA-256 et la signature du projet. L’EXE ne porte pas de
    signature Authenticode.
-2. Clique sur « Install and open Chrome ». L’installation enregistre le
-   gestionnaire et l’extension pour ton compte Windows. Aucun ZIP à extraire.
-3. Clique sur « Copy path ». Dans chrome://extensions/, active le mode
-   développeur et clique sur « Charger l’extension non empaquetée ».
-   Colle le chemin puis clique sur « Sélectionner un dossier ». Laisse
-   l’extension à son emplacement permanent.
+2. Dans « Browser », choisis Chrome, Opera ou Firefox. Pour Opera GX,
+   choisis Opera. Clique sur « Install and open », puis sur « Copy path ».
+3. Dans Chrome ou Opera, la page des extensions s’ouvre automatiquement.
+   Si besoin, saisis chrome://extensions/ ou opera://extensions/ dans
+   la barre d’adresse. Active le mode développeur, clique sur « Charger
+   l’extension non empaquetée » et sélectionne le dossier copié.
    %LOCALAPPDATA%\Korvi\extension
+   Dans Firefox, ouvre about:debugging#/runtime/this-firefox, clique sur
+   « Charger un module complémentaire temporaire » et colle le chemin de
+   manifest.json. Recommence après chaque redémarrage de Firefox.
 4. Si Korvi est déjà chargé depuis ce dossier, clique sur l’icône de
    rechargement de sa fiche. Actualise les onglets ouverts. Dans Korvi,
    choisis Réglages > Ouvrir Korvi Manager pour tester la connexion.
 
-Si Chrome est indisponible, ouvre chrome://extensions/ plus tard ou
-utilise edge://extensions/ dans Edge. Choisis le même dossier. Pour
+Dans Edge, ouvre edge://extensions/ et choisis le dossier de Chrome. Pour
 utiliser JDownloader, sélectionne-le dans les réglages de l’extension
 et ouvre-le sur ce PC.
 
@@ -51,6 +53,12 @@ La file traite jusqu’à 40 jeux, un lien par ligne. Pour les archives,
 l’envoi automatique est facultatif et exige une sélection complète.
 Pour FitGirl, l’extension cherche les volumes manquants sur FileKeeper
 et DataNodes. Garde le navigateur ouvert pour renouveler les liens.
+Dans Korvi Manager, chaque lot occupe une seule ligne. Clique sur la
+flèche pour voir les fichiers. Clique dans une zone vide et fais glisser
+la souris pour sélectionner plusieurs lignes. Maintiens Ctrl pour étendre
+la sélection. Si l’extension indique « Envoi non confirmé », vérifie la
+file du gestionnaire avant de renvoyer le lot.
+
 Avec Korvi Manager, « Lancer les torrents automatiquement » est activé
 par défaut. Pour une nouvelle fiche DODI ou Online-Fix, un torrent ou
 un lien magnet unique démarre après vérification. Désactive cette option

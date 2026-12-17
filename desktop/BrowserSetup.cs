@@ -27,7 +27,7 @@ internal static class BrowserSetup
         ? ["In Firefox, open This Firefox under about:debugging.",
            "Click Load Temporary Add-on… and paste this file path.",
            "Click Open. Repeat after restarting Firefox."]
-        : [browser==SetupBrowser.Opera?"In Opera, press Ctrl+Shift+E. Turn on Developer mode.":"In Chrome, turn on Developer mode at the top right.",
+        : [browser==SetupBrowser.Opera?"On Opera’s Extensions page, turn on Developer mode.":"In Chrome, turn on Developer mode at the top right.",
            "Click Load unpacked. Paste this path in the folder picker.",
            "Click Select Folder. Keep the folder in place."];
     public static string Note(this SetupBrowser browser)=>browser==SetupBrowser.Firefox
@@ -36,8 +36,7 @@ internal static class BrowserSetup
 
     internal static byte[] GuideContent(SetupBrowser browser,string root){
         var steps=browser.Steps();
-        var intro=browser==SetupBrowser.Opera?"Keep this tab open so you can copy the folder path below.":
-            $"Enter <code>{browser.Address()}</code> in the address bar.";
+        var intro=browser==SetupBrowser.Opera?"Opening Extensions… If this guide stays open, enter":"Enter";
         return Encoding.UTF8.GetBytes($$"""
         <!doctype html><html lang="en"><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -50,12 +49,11 @@ internal static class BrowserSetup
           code{background:#242734;border-radius:6px;padding:.25rem .5rem;user-select:all;overflow-wrap:anywhere}
           pre{white-space:pre-wrap;line-height:2}
         </style><main><b>Korvi Manager installed</b><h1>Add Korvi to {{browser}}</h1>
-        <p>{{intro}}</p>
+        <p>{{intro}} <code>{{browser.Address()}}</code> in the address bar.</p>
         <ol><li>{{steps[0]}}</li><li>{{steps[1]}}
         <pre><code>{{System.Net.WebUtility.HtmlEncode(browser.Selection(root))}}</code></pre></li>
         <li>{{steps[2]}}</li></ol>
         <p>{{browser.Note()}}</p>
-        {{(browser==SetupBrowser.Opera?"<p>If the shortcut does not work, enter <code>opera://extensions/</code> in the address bar.</p>":"")}}
         <p>In Korvi, choose Settings → Open Korvi Manager to check the connection.</p></main></html>
         """);
     }
@@ -103,47 +101,92 @@ internal static class BrowserSetup
         }
         var guide=new Uri(Path.Combine(root,target.Guide())).AbsoluteUri;
         start.ArgumentList.Add("--new-window");
-        if(target==SetupBrowser.Opera){
-            // Opera GX can replace its startup window. Open the local guide directly and
-            // let the user press Ctrl+Shift+E, without inspecting or focusing browser UI.
-            start.ArgumentList.Add(guide);
-            return Task.FromResult(startBrowser(start));
-        }
-        if(target!=SetupBrowser.Chrome)throw new ArgumentOutOfRangeException(nameof(target));
+        if(target is not (SetupBrowser.Chrome or SetupBrowser.Opera))throw new ArgumentOutOfRangeException(nameof(target));
         string url=guide+"#"+Guid.NewGuid().ToString("N");
         start.ArgumentList.Add(url);
         if(!startBrowser(start))return Task.FromResult(false);
-        return NavigateChromeGuide(executable,url,token);
+        return NavigateGuide(target,executable,url,token);
     }
 
-    static async Task<bool> NavigateChromeGuide(string executable,string url,CancellationToken token){
-        var address=SetupBrowser.Chrome.Address();
-        for(int attempt=0;attempt<24;attempt++){
+    static async Task<bool> NavigateGuide(SetupBrowser target,string executable,string url,CancellationToken token){
+        bool opera=target==SetupBrowser.Opera;
+        for(int attempt=0;attempt<(opera?48:24);attempt++){
             await Task.Delay(250,token).ConfigureAwait(false);
-            var window=GetForegroundWindow();
-            if(window==IntPtr.Zero || !IsGuideWindow(window,executable))continue;
-            try{
-                var guid=typeof(IAccessible).GUID;
-                if(AccessibleObjectFromWindow(window,0xfffffffc,ref guid,out var rootElement)!=0 || rootElement==null)continue;
-                var bar=AddressBar(rootElement,url,0);
+            foreach(var window in GuideWindows(opera)){
+                if(!IsGuideWindow(window,executable,opera))continue;
+                IAccessible? bar;
+                try{
+                    var guid=typeof(IAccessible).GUID;
+                    if(AccessibleObjectFromWindow(window,0xfffffffc,ref guid,out var rootElement)!=0 || rootElement==null)continue;
+                    bar=AddressBar(rootElement,url,0);
+                }catch(Exception ex) when(ex is COMException or InvalidCastException){
+                    // Opera GX may replace its startup window before the guide is ready.
+                    continue;
+                }
                 if(bar==null)continue;
-                token.ThrowIfCancellationRequested();
-                if(!IsGuideWindow(window,executable))return false;
-                bar.accSelect(1,0);
-                if(!SameAddress(bar.get_accValue(0),url) || GetForegroundWindow()!=window ||
-                   (Convert.ToInt32(bar.get_accState(0))&4)==0)return false;
-                bar.set_accValue(0,address);
-                await Task.Delay(100,token).ConfigureAwait(false);
-                if(!IsGuideWindow(window,executable) || (Convert.ToInt32(bar.get_accState(0))&4)==0 ||
-                    bar.get_accValue(0)!=address)return false;
-                // Enter goes only to this verified setup window. Never send global keystrokes.
-                if(!PostMessage(window,0x100,13,0x001C0001))return false;
-                PostMessage(window,0x101,13,unchecked((int)0xC01C0001));
-                await Task.Delay(300,token).ConfigureAwait(false);
-                return !IsGuideWindow(window,executable);
-            }catch(COMException){return false;}
+
+                return await NavigateWindow(target,window,bar,executable,url,token).ConfigureAwait(false);
+            }
         }
         return false;
+    }
+
+    static async Task<bool> NavigateWindow(SetupBrowser target,IntPtr window,IAccessible bar,
+            string executable,string url,CancellationToken token){
+        bool opera=target==SetupBrowser.Opera;
+        // Only act on the browser's own address field containing this launch's unique file URL.
+        // Never retry input after a focus change or send global keys.
+        bool InGuide()=>IsGuideWindow(window,executable,opera);
+        bool Focused()=>(Convert.ToInt32(bar.get_accState(0))&4)!=0;
+        token.ThrowIfCancellationRequested();
+        if(!InGuide() || !SameAddress(bar.get_accValue(0),url))return false;
+        var address=target.Address();
+        if(opera){
+            // Opera rejects internal URLs on the command line and its MSAA value is read-only.
+            // F8 selects the address in this one window, even while GX finishes starting.
+            if(!PressKey(window,Keys.F8,0x42))return false;
+            for(int i=0;i<10;i++){
+                await Task.Delay(75,token).ConfigureAwait(false);
+                if(!InGuide() || !SameAddress(bar.get_accValue(0),url))return false;
+                if(Focused())break;
+            }
+            if(!Focused())return false;
+            token.ThrowIfCancellationRequested();
+            foreach(char ch in address)
+                if(!PostMessage(window,0x102,ch,1))return false; // WM_CHAR
+        }else{
+            bar.accSelect(1,0);
+            if(!InGuide() || !Focused() || !SameAddress(bar.get_accValue(0),url))return false;
+            bar.set_accValue(0,address);
+        }
+        // Wait for the posted characters to arrive. Never submit partial or user-edited text.
+        for(int i=0;i<(opera?10:1);i++){
+            await Task.Delay(100,token).ConfigureAwait(false);
+            if(!InGuide() || !Focused())return false;
+            if(bar.get_accValue(0)==address)break;
+        }
+        if(bar.get_accValue(0)!=address || !Focused() || !InGuide())return false;
+        token.ThrowIfCancellationRequested();
+        if(!PressKey(window,Keys.Enter,0x1c))return false;
+        if(!opera){
+            await Task.Delay(300,token).ConfigureAwait(false);
+            return !InGuide();
+        }
+        for(int i=0;i<15;i++){
+            await Task.Delay(100,token).ConfigureAwait(false);
+            if(!HasGuideTitle(window) && IsOperaExtensions(bar.get_accValue(0)))return true;
+        }
+        return false;
+    }
+
+    // Opera may expose the committed internal URL using Chromium's scheme, without a trailing slash.
+    internal static bool IsOperaExtensions(string? value)=>value is
+        "opera://extensions" or "opera://extensions/" or "chrome://extensions" or "chrome://extensions/";
+
+    static bool PressKey(IntPtr window,Keys key,int scanCode){
+        int data=(scanCode<<16)|1;
+        return PostMessage(window,0x100,(int)key,data) &&
+            PostMessage(window,0x101,(int)key,data|unchecked((int)0xc0000000));
     }
 
     internal static bool SameAddress(string? actual,string expected){
@@ -172,10 +215,24 @@ internal static class BrowserSetup
         return null;
     }
 
-    static bool IsGuideWindow(IntPtr window,string executable){
-        var title=new StringBuilder(256);
-        if(GetForegroundWindow()!=window || GetWindowText(window,title,title.Capacity)==0 ||
-           !title.ToString().StartsWith(Caption,StringComparison.Ordinal))return false;
+    static List<IntPtr> GuideWindows(bool opera){
+        if(!opera)return [GetForegroundWindow()];
+        // The new Opera window can be behind the installer or the GX splash screen.
+        var windows=new List<IntPtr>();
+        EnumWindows((window,_)=>{
+            if(IsWindowVisible(window) && HasGuideTitle(window))windows.Add(window);
+            return true;
+        },IntPtr.Zero);
+        return windows;
+    }
+
+    static bool HasGuideTitle(IntPtr window){
+        var title=new StringBuilder(64);
+        return GetWindowText(window,title,title.Capacity)>0 && title.ToString().StartsWith(Caption,StringComparison.Ordinal);
+    }
+
+    static bool IsGuideWindow(IntPtr window,string executable,bool opera){
+        if(window==IntPtr.Zero || (!opera && GetForegroundWindow()!=window) || !HasGuideTitle(window))return false;
         GetWindowThreadProcessId(window,out int pid);
         try{
             using var p=Process.GetProcessById(pid);
@@ -183,6 +240,9 @@ internal static class BrowserSetup
         }catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return false;}
     }
 
+    delegate bool WindowCallback(IntPtr window,IntPtr data);
+    [DllImport("user32.dll")]static extern bool EnumWindows(WindowCallback callback,IntPtr data);
+    [DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder text,int count);
     [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out int pid);

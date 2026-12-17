@@ -34,7 +34,8 @@ function display(item,full){
   title.className="transferTitle";
   title.dir="auto";
   const state=document.createElement("span");
-  state.textContent=t("transfer"+item.state);
+  const connecting=item.state==="Downloading" && !item.loaded && !item.speed;
+  state.textContent=t("transfer"+(connecting?"Connecting":item.state));
   head.append(title,state);
   const meter=document.createElement("progress");
   meter.max=100;
@@ -93,11 +94,11 @@ export function managerView(opts,job,data){
   $("send").querySelector("span").textContent=t(manager?"managerSend":"send");
   $("send").title=t(manager?"managerSend":"send");
   $("send").setAttribute("aria-label",$("send").title);
-  if(current?.nativeBatch && current.phase==="sent"){
-    $("phase").textContent=t("managerSent");
-    $("detail").textContent="";
-  }
   const active=progress.find(i=>i.batch===current?.nativeBatch);
+  if(current?.nativeBatch && current.phase==="sent"){
+    $("phase").textContent=t(active?"managerSent":"unconfirmed");
+    $("detail").textContent=active?"":t("managerChecking");
+  }
   $("nativeCurrent").replaceChildren(...(active?[display(active,false)]:[]));
   if(!$("queue").hidden)$("nativeList").replaceChildren(...progress.map(item=>display(item,true)));
   else if(!progress.length)$("nativeList").replaceChildren();

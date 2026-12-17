@@ -24,6 +24,10 @@ export function makeBatch(job,list,mode){
       if(articleURL(source) && source.protocol==="https:" && !source.port && !source.username && !source.password)
         automaticArticle=source.href;
     }
+    if(item===job.fitGirlTorrent && list.length===1 && job.settings.manager && !job.submitted &&
+        /^https:\/\/fitgirl-repacks\.site\/[\w-]+\/$/.test(job.url) &&
+        item.torrent && item.external && /^[a-f0-9]{40}$/.test(item.infoHash) &&
+        link==="magnet:?xt=urn:btih:"+item.infoHash)automaticArticle=job.url;
     return {name:item.name,automaticArticle,sources:[link,...(item.alternates || [])],sha256:item.sha256,
       page:renew?page.href:null,fileKeeper:mirrorURL(item,"filekeeper"),dataNodes:mirrorURL(item,"datanodes"),
       torrent:!!item.torrent,infoHash:item.infoHash,catalogBytes:automaticArticle?item.catalogBytes:undefined,
@@ -47,6 +51,15 @@ export async function renewLink(data){
     try{await attempts[(i+data.renewals)%attempts.length]();}catch{signal.throwIfAborted();}
   }
   return outputLink(item,"direct") || null;
+}
+
+// A successful write to a native port is not a receipt. Check the manager's
+// persisted batch ID, including queues larger than the 80-row progress view.
+export function confirmsBatch(status,batch){
+  const row=status?.progress?.find(item=>item.batch===batch.batch);
+  if(Array.isArray(status?.batches) && !status.batches.includes(batch.batch))return false;
+  if(!row)return status?.progress?.length>=80 && status.batches?.includes(batch.batch)===true;
+  return row.state!=="Cancelled" && row.count===(batch.files?.length ?? 1);
 }
 
 // Clear a handoff only on confirmation from the desktop queue. A missing
@@ -156,18 +169,22 @@ export function createNative(onSync=()=>{}){
     tail=p.catch(()=>{});
     return p;
   }
+  async function publishProgress(status){
+    const live=status.progress.filter(row=>row.state!=="Cancelled");
+    const serialized=JSON.stringify(live);
+    if(serialized!==lastProgress){
+      await chrome.storage.session.set({nativeProgress:live});
+      lastProgress=serialized;
+    }
+    return live;
+  }
   async function poll(){
     if(polling){again=true;return;}
     polling=true;
     clearTimeout(timer);timer=undefined;
     try{
       const status=await send({type:"poll"});
-      const live=status.progress.filter(row=>row.state!=="Cancelled");
-      const serialized=JSON.stringify(live);
-      if(serialized!==lastProgress){
-        await chrome.storage.session.set({nativeProgress:live});
-        lastProgress=serialized;
-      }
+      const live=await publishProgress(status);
       await onSync(status);
       for(const data of status.renew){
         if(requests.has(data.id)) continue;
@@ -207,7 +224,8 @@ export function createNative(onSync=()=>{}){
   async function post(job,batch,onPosting){
     // Confirm that the native bridge works before committing a submission.
     const status=await send({type:"status"});
-    if((job.items?.some(item=>item.onlineShare) && !status.onlineShare) ||
+    if((batch.files?.some(f=>f.automaticArticle?.startsWith("https://fitgirl-repacks.site/")) && !status.fitGirlMagnet) ||
+      (job.items?.some(item=>item.onlineShare) && !status.onlineShare) ||
       (batch.type==="addBrowserTorrent" && !status.browserTorrent) ||
       (batch.files?.some(f=>f.catalogBytes) && !status.catalogMagnet) ||
       (batch.files?.some(f=>f.selection) && !status.selectiveRepack) ||
@@ -217,10 +235,19 @@ export function createNative(onSync=()=>{}){
     await onPosting();
     cleared=false;
     await chrome.storage.local.set({nativePending:true});
-    try{await send(batch);} catch(error){
+    try{
+      await send(batch);
+    }catch(error){
       if(error.code==="managerRejected"){job.submitted=false;delete job.nativeBatch;void poll();throw error;}
+      // An interrupted reply can still mean the manager saved the transfer.
+      // Reconnect for a read-only check. Never replay an add automatically.
+    }
+    const receipt=await send({type:"poll"}).catch(()=>null);
+    if(!confirmsBatch(receipt,batch)){
+      void poll();
       throw problem("handoffUnknown");
     }
+    await publishProgress(receipt);
     void poll();
   }
   async function action(command){

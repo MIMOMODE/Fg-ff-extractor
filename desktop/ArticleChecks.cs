@@ -10,6 +10,11 @@ static partial class Checks
 {
     static async Task ArticleTests(string root,byte[] metadata){
         await KeeperTests();
+        const string match="Resident Evil 4 (2023): Gold Edition – v1.5.0.0 + 26 DLCs";
+        Expect(Torrents.FitGirlTitleMatches(match,"Resident Evil 4 (2023) [FitGirl Repack]"),"FitGirl release preserves the game year");
+        Expect(!Torrents.FitGirlTitleMatches(match,"Resident Evil 4 [FitGirl Repack]") &&
+            !Torrents.FitGirlTitleMatches(match,"Resident Evil 5 (2023) [FitGirl Repack]") &&
+            !Torrents.FitGirlTitleMatches(match,"Resident Evil 4 (2023) [Unrelated]"),"Reject wrong FitGirl year, sequel or repack group");
         const string online="https://online-fix.me/games/demo/123-demo.html";
         const string dodi="https://dodi-repacks.site/123-demo/";
         const string index="https://uploads.online-fix.me:2053/torrents/Demo/demo.torrent";
@@ -26,6 +31,12 @@ static partial class Checks
         await Reject(()=>Task.Run(()=>Torrents.CheckAutomaticContent(torrent,Validate(input with{
             Sources=[index.Replace("/Demo/","/Wrong/")]}))),"Reject a torrent for the wrong game");
         var hash=torrent.InfoHashes.V1OrV2.ToHex();
+        var fit=new Input("Demo [FitGirl Repack].torrent",["magnet:?xt=urn:btih:"+hash],
+            Torrent:true,InfoHash:hash,AutomaticArticle:"https://fitgirl-repacks.site/demo/");
+        Expect(Validate(fit).InfoHash==hash,"FitGirl alternative uses the article info hash");
+        await Reject(()=>Task.Run(()=>Validate(fit with{InfoHash=new string('f',40)})),"Refuse conflicting FitGirl magnet and hash");
+        await Reject(()=>Task.Run(()=>Validate(fit with{Sources=[fit.Sources[0]+"&tr=https://untrusted.test"]})),"Refuse arbitrary FitGirl trackers");
+        await Reject(()=>Task.Run(()=>Torrents.CheckAutomaticContent(torrent,Validate(fit))),"Reject unrelated torrent data");
         var catalog=new Input("demo.bin.torrent",["magnet:?xt=urn:btih:"+hash],
             Torrent:true,InfoHash:hash,AutomaticArticle:dodi,CatalogBytes:torrent.Size);
         var trusted=Validate(catalog);

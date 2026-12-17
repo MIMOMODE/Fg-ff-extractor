@@ -2,6 +2,16 @@
 using System.Drawing.Imaging;
 namespace Korvi;
 
+sealed partial class TransferList
+{
+    // Route pointer messages through the list itself so the test covers
+    // hit testing and release over a command button, not just selection math.
+    internal void Pointer(int message,int x,int y){
+        var input=Message.Create(Handle,message,(IntPtr)(message==0x202?0:1),(IntPtr)((y<<16)|(x&65535)));
+        WndProc(ref input);
+    }
+}
+
 sealed partial class Window
 {
     bool preview;
@@ -96,7 +106,9 @@ sealed partial class Window
                         retry.PerformClick();
                         return;
                     }
-                    Require(launches==2 && status.Text.Contains("Ctrl+Shift+E"),"Opera retry continues from the installed state");
+                    Require(launches==2 && status.Text.Contains("Opera page") &&
+                        !opera.Controls.OfType<Label>().Any(l=>l.Visible && l.Text.Contains("Ctrl+Shift+E")),
+                        "Successful Opera retry shows the Extensions address without asking for a shortcut");
                     ready.Stop();
                     opera.Close();
                 };
@@ -120,7 +132,34 @@ sealed partial class Window
                 double value=Math.Clamp(i*.075,.01,.78)+.15*Math.Sin(i*.41)+.09*Math.Cos(i*.16)+random.NextDouble()*.12;
                 view.chart.Sample((long)(Math.Max(0,value)*36*1024*1024),2,8);
             }
-            view.Render();Capture(view,"active");
+            view.Render();Capture(view,"grouped");
+            Require(view.list.Items.Count==2,"A four-file batch starts collapsed next to a single transfer");
+            view.list.SetSelected(0,true);
+            Require(view.list.SelectedFiles().SequenceEqual(items.Take(4)),"The selected batch includes every child exactly once");
+            view.list.Pointer(0x201,21*view.DeviceDpi/96,view.list.ItemHeight/2);
+            view.list.Pointer(0x202,21*view.DeviceDpi/96,view.list.ItemHeight/2);view.Render();
+            Require(view.list.Items.Count==6 && view.list.SelectedFiles().Length==0,"Expand reveals the four files without leaving a bulk selection");
+            view.list.SetSelected(0,true);view.list.SetSelected(1,true);
+            Require(view.list.SelectedFiles().Length==4,"Header and file selections are deduplicated");
+            view.list.ClearSelected();
+            int row=view.list.ItemHeight;
+            view.list.BeginDrag(new(4,3*row+10),false);
+            view.list.DragTo(new(245,row+12));
+            Require(view.list.SelectedFiles().SequenceEqual(items.Take(3)),"Drag up from the gutter selects just intersected children");
+            view.list.DragTo(new(145,2*row+12));
+            Require(view.list.SelectedFiles().SequenceEqual(items.Skip(1).Take(2)),"Reversing the drag drops files outside the rectangle");
+            view.list.FinishDrag();
+            view.list.BeginDrag(new(4,4*row+1),true);view.list.DragTo(new(172,4*row+15));view.list.FinishDrag();
+            Require(view.list.SelectedFiles().SequenceEqual(items.Skip(1).Take(3)),"Ctrl drag adds to a previous selection");
+            view.list.Toggle(0);
+            view.list.Pointer(0x201,150,row*2+5);
+            Require(view.list.Capture,"Mouse down on empty space captures selection");
+            view.list.Pointer(0x200,24,row+2);
+            view.list.Pointer(0x202,24,row+2);
+            Require(!view.list.Capture,"Releasing an empty-space drag releases capture");
+            Require(view.list.SelectedFiles().SequenceEqual(items.Skip(4)),"Drag upward from empty space selects a file");
+            view.list.ClearSelected();
+            Capture(view,"active");
             view.list.SetSelected(0,true);
             view.list.SetSelected(1,true);
             view.list.Update();
@@ -142,7 +181,7 @@ sealed partial class Window
             }
             view.list.Invalidated-=Track;
             items[0].Torrent=true;items[0].State="Checking";items[0].Speed=0;items[0].CheckPercent=42;
-            view.Render();Capture(view,"scanning");
+            view.list.Toggle(0);view.Render();Capture(view,"scanning");
             items[0].State="Downloading";items[0].CheckPercent=-1;items[0].Speed=before;
             view.list.ClearSelected();view.Render();
             Require(items.All(t=>Allowed(t,"delete") && Allowed(t,"remove")),"Delete available for every state");
@@ -157,7 +196,10 @@ sealed partial class Window
             Require(view.list.Items.Count==1,"Paused filter");
             view.filters[0].PerformClick();view.search.Text="orbital";
             Require(view.list.Items.Count==1,"Search by title");
-            view.search.Clear();view.Size=view.MinimumSize;view.Render();Capture(view,"compact");
+            view.search.Clear();
+            Require(view.list.Items.Count==6,"Expansion survives filtering and search");
+            view.list.Toggle(0);
+            view.Size=view.MinimumSize;view.Render();Capture(view,"compact");
             using(var prompt=view.CloseSheet(out var remember)){
                 prompt.StartPosition=FormStartPosition.Manual;prompt.Location=new(-5000,-5000);prompt.Show();
                 remember.Checked=true;Capture(prompt,"close");
@@ -221,7 +263,7 @@ sealed partial class Window
             view.Reveal();
             m.Configure(m.Settings with{OnClose=CloseAction.Exit});
             view.Close();Require(view.IsDisposed,"Exit action");
-            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS Chrome, Opera and Firefox setup screens, missing browser fallback, failed Opera launch and retry, window layouts, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
+            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS Chrome, Opera and Firefox setup screens, missing browser fallback, failed Opera launch and retry, window layouts, collapsible groups, drag selection, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
             return 0;
         }catch(Exception ex){File.WriteAllText(Path.Combine(path,"visual.txt"),ex.ToString());return 1;}
     }

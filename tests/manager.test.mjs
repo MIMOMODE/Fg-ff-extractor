@@ -4,7 +4,7 @@ import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {parseGame,sourceURL,extract} from "../src/core/links.js";
 import {externalLink} from "../src/core/sources.js";
-import {createNative,makeBatch,renewLink,reconcileTransfer} from "../src/core/native.js";
+import {createNative,makeBatch,renewLink,reconcileTransfer,confirmsBatch} from "../src/core/native.js";
 import {automaticReady,preferences} from "../src/core/preferences.js";
 import {exportText} from "../src/core/jdownloader.js";
 
@@ -191,7 +191,13 @@ for(const loss of ["while idle","before add","during add"]){
             calls.push(request.type);
             queueMicrotask(()=>{
               if(loss==="during add" && request.type==="add")close(this);
-              else this.onMessage.fn({ok:true,result:status});
+              else {
+                if(request.type==="add"){
+                  status.batches=[request.batch];
+                  status.progress=[{batch:request.batch,count:1,state:"Queued"}];
+                }
+                this.onMessage.fn({ok:true,result:status});
+              }
             });
           }};
         ports.push(port);
@@ -211,7 +217,7 @@ for(const loss of ["while idle","before add","during add"]){
     });
     if(loss==="during add"){
       await assert.rejects(submission,{code:"handoffUnknown"});
-      assert.equal(ports.length,1);
+      assert.equal(ports.length,2);
     }else{
       await submission;
       assert.equal(ports.length,2);
@@ -222,3 +228,54 @@ for(const loss of ["while idle","before add","during add"]){
     assert.deepEqual(calls.filter(type=>type!=="poll"),["status","add"]);
   });
 }
+
+test("a receipt must confirm the exact batch and file count, even with a truncated queue",()=>{
+  const request={batch:"abc",files:[{},{}]};
+  const row={batch:"abc",count:2,state:"Queued"};
+  for(const status of [null,{progress:[],batches:[]},{progress:[{...row,count:1}]},
+      {progress:[{...row,batch:"other"}]},{progress:[row],batches:[]},
+      {progress:[{...row,state:"Cancelled"}],batches:["abc"]}]){
+    assert.equal(confirmsBatch(status,request),false);
+  }
+  assert.ok(confirmsBatch({progress:[row],batches:["abc"]},request));
+  assert.ok(confirmsBatch({progress:Array(80).fill({...row,batch:"other"}),batches:["abc"]},request));
+});
+
+test("FitGirl only offers a matching, hash-bound torrent as a separate choice",()=>{
+  const url=sourceURL("fitgirl-repacks.site/resident-evil-4-2023/");
+  const title="Resident Evil 4 (2023): Gold Edition – v1.5.0.0 + DLCs";
+  const dn="Resident Evil 4: Gold Edition (v1.5.0.0) [FitGirl Repack, Selective Download - from 46 GB]";
+  const link=(hash,name)=>'<a href="magnet:?xt=urn:btih:'+hash+'&amp;dn='+encodeURIComponent(name)+'&amp;tr=http://ignored.test">magnet</a>';
+  const parse=extra=>parseGame(post('<a href="https://fuckingfast.co/part0001#game.part001.rar">part</a>'+extra)
+    .replace("<h1>Demo","<h1>"+title),url);
+  const item=parse(link(id,dn)+link(id.toUpperCase(),"Mirror")).fitGirlTorrent;
+  assert.equal(item.infoHash,id);
+  assert.equal(item.direct,magnet);
+  const game={...job,url:url.href,fitGirlTorrent:item};
+  assert.equal(makeBatch(game,[item],"direct").files[0].automaticArticle,url.href);
+  assert.equal(parse(link(id,dn)).items.some(i=>i.torrent),false);
+  assert.equal(parse(link(id,dn)+link("b".repeat(40),dn)).fitGirlTorrent,undefined);
+  assert.equal(parse(link(id,dn.replace("4:","5:"))).fitGirlTorrent,undefined);
+  assert.equal(parse(link(id,dn.replace("1.5","1.6"))).fitGirlTorrent,undefined);
+});
+
+test("a positive native write with an empty queue remains unconfirmed and is never replayed",async t=>{
+  const old=globalThis.chrome;
+  t.after(()=>{globalThis.chrome=old;});
+  const event=()=>({addListener(fn){this.fn=fn;},removeListener(){this.fn=null;}});
+  let adds=0;
+  const port={onMessage:event(),onDisconnect:event(),disconnect(){},postMessage(request){
+    if(request.type==="add")adds++;
+    const result=request.type==="add"?true:{batches:[],progress:[],renew:[]};
+    queueMicrotask(()=>this.onMessage.fn({ok:true,result}));
+  }};
+  globalThis.chrome={runtime:{connectNative:()=>port},
+    storage:{session:{set:async()=>{}},local:{set:async()=>{},remove:async()=>{}}}};
+  const current={...job};
+  const item={direct:"https://dl.fuckingfast.co/dl/test",page:"https://fuckingfast.co/part01",name:"game.part001.rar"};
+  await assert.rejects(createNative().submit(current,[item],"direct",async()=>{current.submitted=true;}),
+    {code:"handoffUnknown"});
+  await new Promise(r=>setImmediate(r));
+  assert.equal(adds,1);
+  assert.equal(current.submitted,true);
+});

@@ -64,6 +64,8 @@ static class Ink
         void Dot(float a,float b,float r=1.45f)=>g.FillEllipse(fill,a-r,b-r,2*r,2*r);
         void Lines(params PointF[] points)=>g.DrawLines(pen,points);
         switch(kind){
+            case "expand":Lines(new(9,5),new(16,12),new(9,19));break;
+            case "collapse":Lines(new(5,9),new(12,16),new(19,9));break;
             case "folder":Lines(new(2,6),new(2,19),new(21,19),new(22,8),new(11,8),new(9,5),new(2,5),new(2,7));break;
             case "settings":
                 g.DrawEllipse(pen,4,4,16,16);g.DrawEllipse(pen,9,9,6,6);

@@ -249,6 +249,33 @@ function metadata(doc,root,title,source) {
   return {cover,version:display,published,number,...release};
 }
 
+// Offer an alternative only for a single, unambiguous FitGirl article magnet.
+// Keep tracker parameters from the page out of the native download request.
+function fitGirlMagnet(root,source,title){
+  if(source.origin!=="https://fitgirl-repacks.site" || !/^\/[\w-]+\/$/.test(source.pathname))return;
+  const key=s=>s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const version=s=>s.match(/\bv\d+(?:\.\d+)+/i)?.[0].toLowerCase();
+  const name=title.split(/\s+[-–—]\s+v?\d/i)[0];
+  const base=key(name.replace(/\(\d{4}\)/g,""));
+  let hash,match=false;
+  for(const a of root.querySelectorAll("a[href]")){
+    const raw=a.getAttribute("href").trim();
+    if(!/^magnet:/i.test(raw) || a.closest("aside,nav,.ad,.advertisement,[hidden],[aria-hidden=true],a[rel~=sponsored]"))continue;
+    const params=new URL(raw).searchParams;
+    const id=params.get("xt")?.match(/^urn:btih:([a-f0-9]{40})$/i)?.[1].toLowerCase();
+    if(!id || params.getAll("xt").length!==1 || (hash && id!==hash))return;
+    hash=id;
+    const dn=params.get("dn") || "";
+    const identity=key(dn.split(/\s*\(v\d/i)[0].replace(/\(\d{4}\)/g,"").replace(/\[FitGirl Repack\]$/i,""));
+    if(base.length>=3 && identity===base && /\[FitGirl Repack(?:,\s*Selective Download[^\]]*)?\]/i.test(dn) && version(title)===version(dn))match=true;
+  }
+  if(!hash || !match)return;
+  const magnet="magnet:?xt=urn:btih:"+hash;
+  const filename=name.replace(/[\\/:*?"<>|]/g," ").replace(/\s+/g," ").trim().slice(0,155);
+  return {name:filename+" [FitGirl Repack].torrent",page:magnet,direct:magnet,infoHash:hash,
+    external:true,torrent:true,state:"ready",checked:true,preferred:true};
+}
+
 export function parseGame(html,source=new URL("https://fitgirl-repacks.site/")) {
   const doc = parseMarkup(html);
   const articles = doc.querySelectorAll(source.hostname==="online-fix.me"?'[itemprop="articleBody"]':"article .entry-content");
@@ -290,7 +317,8 @@ export function parseGame(html,source=new URL("https://fitgirl-repacks.site/")) 
   const external=source.hostname===FG && hasLists ? {files:[],reviewLinks:[]} : articleDownloads(root,source);
   if(source.hostname===FG)external.files=external.files.filter(item=>item.torrent);
   const meta=metadata(doc,root,title,source);
-  return {title:baseTitle(title,meta),meta,reviewLinks:external.reviewLinks,items:combine(files.concat(external.files)),pastes:[...pastes],mirrors:mirrorsFromText(inline.join("\n")),mirrorPastes:[...mirrorPastes]};
+  const fitGirlTorrent=hasLists?fitGirlMagnet(root,source,title):undefined;
+  return {title:baseTitle(title,meta),meta,fitGirlTorrent,reviewLinks:external.reviewLinks,items:combine(files.concat(external.files)),pastes:[...pastes],mirrors:mirrorsFromText(inline.join("\n")),mirrorPastes:[...mirrorPastes]};
 }
 
 export function looksBlocked(text) {
@@ -379,10 +407,10 @@ export async function extract(url,signal,onStatus,liveHTML,automatic=true) {
   }
   const game = gameURL(url);
   let title = msg("list","FuckingFast"), items = [], pastes = [url.href];
-  let mirrors = new Map(), mirrorPastes = [], listFailure, meta,reviewLinks=[];
+  let mirrors = new Map(), mirrorPastes = [], listFailure, meta,fitGirlTorrent,reviewLinks=[];
   if (game) {
     onStatus(msg("reading"));
-    ({title,meta,items,pastes,mirrors,mirrorPastes,reviewLinks} = parseGame(liveHTML || await getText(url,signal),url));
+    ({title,meta,items,pastes,mirrors,mirrorPastes,fitGirlTorrent,reviewLinks} = parseGame(liveHTML || await getText(url,signal),url));
   }
   // Prefer complete URLs from the article. Decrypt supplementary lists locally.
   const jobs = pastes.map(paste=>[paste,null]);
@@ -422,5 +450,5 @@ export async function extract(url,signal,onStatus,liveHTML,automatic=true) {
   if(reviewLinks.length && !items.length) warnings.push(msg("reviewOnly"));
   if (listFailure) warnings.push(msg("readFail"));
   if (missing.length) warnings.push(msg("gaps",missing.join(", ") + (missing.length === 10 ? "…" : "")));
-  return {title,meta,items,reviewLinks,mirrorPastes,warnings,listFailure:!!listFailure,warning:warnings.length ? {toString:()=>warnings.join(" ")} : ""};
+  return {title,meta,items,fitGirlTorrent,reviewLinks,mirrorPastes,warnings,listFailure:!!listFailure,warning:warnings.length ? {toString:()=>warnings.join(" ")} : ""};
 }

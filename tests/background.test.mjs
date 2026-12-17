@@ -108,7 +108,7 @@ test("a verified host can resume the active article exactly once and never a cle
   const port={onMessage:event(),onDisconnect:event(),disconnect:noop,
     postMessage(payload){
       if(payload.type==="add"){added.push(payload);batch=payload.batch;}
-      const status={progress:[],renew:[],batches:batch?[batch]:[],pending:false};
+      const status={progress:batch?[{batch,count:1,state:"Queued"}]:[],renew:[],batches:batch?[batch]:[],pending:false};
       queueMicrotask(()=>port.onMessage.fire({ok:true,result:status}));
     }};
   globalThis.chrome={

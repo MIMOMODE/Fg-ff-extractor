@@ -1,10 +1,12 @@
-# <img src="assets/mark.svg" width="46" height="46" alt="" align="absmiddle"> Korvi 1.0
+# <img src="assets/mark.svg" width="46" height="46" alt="" align="absmiddle"> Korvi 1.1
 
 **Queue pages in Chrome, Opera or Firefox. Manage the downloads on Windows.** Korvi finds file links, groups the parts by title and sends your selection to Korvi Manager or JDownloader 2. The extension supports English, French and Arabic.
 
-**[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe)** · [Release notes and verification](https://github.com/MIMOMODE/korvi/releases/tag/v1.0) · [User guide](docs/GUIDE.md) · [Français](docs/LIS-MOI.txt) · [العربية](docs/README.txt)
+**[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.1/Korvi-Manager-v1.1-setup.exe)** · [Release notes and verification](https://github.com/MIMOMODE/korvi/releases/tag/v1.1) · [User guide](docs/GUIDE.md) · [Français](docs/LIS-MOI.txt) · [العربية](docs/README.txt)
 
-![Korvi Manager showing two active transfers, the speed graph, ETA and three download modes](docs/manager.png)
+![Korvi Manager showing a collapsed batch alongside a single download](docs/manager.png)
+
+**New in 1.1** — Click the arrow beside a batch to see its files. Drag from empty space to select several rows, or hold Ctrl while dragging to extend the selection. [See the expanded view](docs/GUIDE.md#download-controls).
 
 *The screenshots use fictional titles and sample progress. For measured speeds, CPU and memory use, see the [benchmark results](docs/BENCHMARKS.md).*
 
@@ -15,7 +17,9 @@
 
 ## Install Korvi on Windows
 
-**[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe)**. This single EXE includes Korvi Manager and the browser extension. You can delete the installer after setup.
+**Upgrading from 1.0?** Let active downloads finish or pause them. Exit Manager from the tray, run the new installer for the same browser and reload Korvi on the extensions page. Your settings and download library stay in place.
+
+**[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.1/Korvi-Manager-v1.1-setup.exe)**. This single EXE includes Korvi Manager and the browser extension. You can delete the installer after setup.
 
 1. Exit any running Korvi Manager from the tray. [Verify the installer](docs/GUIDE.md#verify-a-download) and run it.
 2. Choose **Chrome**, **Opera** or **Firefox** in the **Browser** dropdown. Click **Install and open** for that browser.
@@ -24,7 +28,7 @@
 | Browser | Page to open if needed | What to do |
 | --- | --- | --- |
 | Chrome | `chrome://extensions/` | Turn on **Developer mode**, choose **Load unpacked**, paste the folder path and click **Select Folder**. |
-| Opera or Opera GX | `opera://extensions/` | Press **Ctrl+Shift+E** in Opera. Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
+| Opera or Opera GX | `opera://extensions/` | Setup opens Extensions automatically. Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
 | Firefox | `about:debugging#/runtime/this-firefox` | Click **Load Temporary Add-on…**, paste the copied path to `manifest.json` and click **Open**. Repeat after restarting Firefox. |
 
 ![Korvi Setup with the Browser dropdown before installation](docs/setup.png)
@@ -61,6 +65,10 @@ Look for **Complete**. Click the folder icon on the row to find `Getting started
 3. For a multipart download, keep **Direct links** selected. In the example, **4 of 4 direct links** means all four discovered parts are ready. If a part is missing, filter by **Missing links** and use **Retry**. The extension can check matching FileKeeper and DataNodes mirrors. **Refresh links** renews expired links when available.
 4. Click **Start in Korvi Manager** or **Start in JDownloader**. To send complete file batches automatically, enable **Auto-start selected files**. Torrent automation is a separate switch. A missing volume, ambiguous match or host challenge can still stop the job.
 
+Korvi checks that Manager received the batch. If you see **Send unconfirmed**, check the desktop queue before trying again. A queued batch may still be waiting for a slot, a scheduled start or torrent metadata.
+
+If a FitGirl selection is incomplete, **Use torrent** may offer a matching torrent from the page. Confirm only if you want the entire torrent. Peers can see your IP and may receive data from you.
+
 ### Queue several pages
 
 Open **Queue**, paste one page per line and choose **Add to queue**. Up to 40 pages can wait in the queue. The extension processes them one at a time. The desktop manager can download several files at once. Keep the browser running for queued extractions and link renewal.
@@ -94,6 +102,6 @@ Open **Queue**, paste one page per line and choose **Add to queue**. Up to 40 pa
 
 ## More resources
 
-[Full guide and privacy details](docs/GUIDE.md) · [Release notes](docs/RELEASE-1.0.md) · [Changelog](CHANGELOG.md) · [Test results](docs/TESTING.md) · [Build from source](docs/GUIDE.md#development) · [Signing and publishing](docs/RELEASING.md)
+[Full guide and privacy details](docs/GUIDE.md) · [Release notes](docs/RELEASE-1.1.md) · [Changelog](CHANGELOG.md) · [Test results](docs/TESTING.md) · [Build from source](docs/GUIDE.md#development) · [Signing and publishing](docs/RELEASING.md)
 
 If you [report an issue](https://github.com/MIMOMODE/korvi/issues), include the version, browser, manager, steps and error text. Redact personal paths, login details, paste keys and signed download URLs.

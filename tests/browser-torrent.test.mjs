@@ -86,7 +86,7 @@ test("attachment event resumes only the opted-in host and duplicate notification
   let dispatch;
   const port={onMessage:event(),onDisconnect:event(),disconnect(){},postMessage(m){
     if(m.type==="addBrowserTorrent")calls.push(m);
-    queueMicrotask(()=>port.onMessage.emit({ok:true,result:{browserTorrent:true,batches:calls.map(c=>c.batch),progress:[],renew:[]}}));
+    queueMicrotask(()=>port.onMessage.emit({ok:true,result:{browserTorrent:true,batches:calls.map(c=>c.batch),progress:calls.map(c=>({batch:c.batch,count:1,state:"Queued"})),renew:[]}}));
   }};
   const empty=()=>{};
   globalThis.chrome={

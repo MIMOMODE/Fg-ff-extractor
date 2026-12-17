@@ -72,11 +72,13 @@ export async function send(job,mode,control,save) {
   };
   if(job.settings.manager){
     await control.native.submit(job,list,mode,onPosting);
-  } else if(job.settings.remote){
-    await control.monitor.submit(job,text,onPosting);
   } else {
-    await sendToJD(text,{signal,onPosting,waitForRetry:()=>waitForCollector(job,signal,control,save)});
-    await control.monitor?.notify("notifyStart","acceptedJD",job.title,job.id);
+    delete job.nativeBatch;
+    if(job.settings.remote)await control.monitor.submit(job,text,onPosting);
+    else {
+      await sendToJD(text,{signal,onPosting,waitForRetry:()=>waitForCollector(job,signal,control,save)});
+      await control.monitor?.notify("notifyStart","acceptedJD",job.title,job.id);
+    }
   }
   job.phase="sent";
 }
@@ -129,6 +131,18 @@ export async function run(job,action,control,save,update) {
     job.phase="sent";
     return;
   }
+  if(action.type==="fitGirlTorrent"){
+    // Only the confirmed popup action can replace a blocked archive selection.
+    const item=job.fitGirlTorrent;
+    job.phase="sending";job.sendCount=1;
+    await save();
+    await control.native.submit(job,[item],"direct",async()=>{
+      job.submitted=true;
+      await save();
+    });
+    job.items=[item];job.warnings=[];job.noLanguage=false;delete job.fitGirlTorrent;
+    job.phase="sent";return;
+  }
   if(action.type==="send") return send(job,action.mode,control,save);
   if(!job.items.length) {
     const url=sourceURL(job.url);
@@ -151,6 +165,7 @@ export async function run(job,action,control,save,update) {
     if(data.items.length>3000) throw problem("largeReply");
     job.title=String(data.title).slice(0,350);
     job.meta=data.meta;
+    job.fitGirlTorrent=data.fitGirlTorrent;
     job.reviewLinks=data.reviewLinks;
     // Discovery must work without enabling transfers. A restored job can
     // refresh sources when explicitly retried but can never auto-submit.

@@ -128,7 +128,7 @@ function render() {
   const pending=list.length-ready.length;
   const phase=$("phase");
   phase.dataset.state=job.phase;
-  phase.textContent=label(job.phase);
+  phase.textContent=label(job.phase,job.nativeBatch);
   $("game").title=job.title;
   $("fresh").hidden=busy;
   $("stop").hidden=!busy || job.phase==="sending";
@@ -148,8 +148,10 @@ function render() {
   }
   if(ready.some(i=>i.external)) groups.push(new URL(job.url).hostname);
   $("mirrors").textContent=groups.join(" · ");
-  $("detail").textContent=job.phase==="sent" ? t("sent",job.sendCount) :
-    job.phase==="sending" ? t("sending") : translate(job.detail) || (busy?t("bgHint"):"");
+  $("detail").textContent=job.phase==="sent" ? (job.nativeBatch?"":t("sent",job.sendCount)) :
+    job.phase==="sending" ? t(job.settings.manager?"managerSending":"sending") :
+    job.phase==="complete" && settings.manager && !job.submitted && ready.length && !pending ? t("managerReady") :
+    translate(job.detail) || (busy?t("bgHint"):"");
   const warnings=job.warnings.map(translate);
   if (job.noLanguage) warnings.push(t("noLanguage"));
   if (job.problem) warnings.push(translate(job.problem));
@@ -162,6 +164,7 @@ function render() {
   $("verify").setAttribute("aria-label",$("verify").textContent);
   $("retry").hidden=!!job.attachmentName || busy || (!!job.items.length && !pending);
   $("retry").querySelector("span").textContent=t(job.phase==="paused"?"resume":"retry");
+  $("fitGirlTorrent").hidden=busy || !settings.manager || !job.fitGirlTorrent || job.submitted || !pending;
   $("refresh").hidden=busy || !job.items.length;
   $("alerts").hidden=!!(!warnings.length && $("verify").hidden && $("retry").hidden && $("refresh").hidden);
   $("fileTools").hidden=!job.items.length;
@@ -318,6 +321,10 @@ function bindControls() {
       showCurrent(null);
       $("clear").click();
     }
+  };
+  $("fitGirlTorrent").onclick=async()=>{
+    const id=job.id;
+    if(await ask("fitGirlConfirm","fitGirlTorrent"))await command("fitGirlTorrent",{id,confirmed:true});
   };
   $("refresh").onclick=()=>command("refresh");
   $("verify").onclick=()=>command("verify");
