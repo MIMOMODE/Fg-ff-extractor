@@ -9,7 +9,7 @@ le démarrage automatique des torrents dans les réglages de l’extension
 avant d’ajouter une fiche si tu veux la vérifier. Une empreinte correcte
 ne garantit pas la sécurité du fichier. Laisse les fichiers bloqués en
 quarantaine. Consulte le guide illustré pour vérifier le téléchargement.
-https://github.com/MIMOMODE/korvi/tree/v1.0
+https://github.com/MIMOMODE/korvi/releases/tag/v1.0
 
 NOUVEAUTÉS
 
@@ -25,8 +25,9 @@ l’extension dans le navigateur.
 INSTALLATION
 
 1. Télécharge Korvi-Manager-v1.0-setup.exe. Quitte Korvi Manager depuis
-   la zone de notification s’il est ouvert. Vérifie la provenance du
-   fichier. Sa signature est séparée. L’EXE n’a pas de signature Authenticode.
+   la zone de notification s’il est ouvert. La page de la version indique
+   l’empreinte SHA-256 et la signature du projet. L’EXE ne porte pas de
+   signature Authenticode.
 2. Clique sur « Install and open Chrome ». L’installation enregistre le
    gestionnaire et l’extension pour ton compte Windows. Aucun ZIP à extraire.
 3. Clique sur « Copy path ». Dans chrome://extensions/, active le mode
@@ -40,7 +41,8 @@ INSTALLATION
 
 Si Chrome est indisponible, ouvre chrome://extensions/ plus tard ou
 utilise edge://extensions/ dans Edge. Choisis le même dossier. Pour
-JDownloader seul, le ZIP de l’extension reste disponible.
+utiliser JDownloader, sélectionne-le dans les réglages de l’extension
+et ouvre-le sur ce PC.
 
 UTILISATION
 

@@ -6,8 +6,9 @@ static class Program
 {
     [STAThread]
     static int Main(string[] args){
-        if(args.Length>0 && args[0].StartsWith("chrome-extension://",StringComparison.Ordinal)){
-            if(args[0]!=Bridge.Origin) return 3;
+        if(args.Length>0 && (args[0].StartsWith("chrome-extension://",StringComparison.Ordinal) ||
+            args[0].EndsWith(".json",StringComparison.OrdinalIgnoreCase))){
+            if(args[0]!=Bridge.Origin && !Bridge.IsFirefoxHost(args))return 3;
             Bridge.HostLoop().GetAwaiter().GetResult();
             return 0;
         }

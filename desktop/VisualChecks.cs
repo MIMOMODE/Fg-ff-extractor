@@ -22,39 +22,51 @@ sealed partial class Window
                 bitmap.Save(Path.Combine(path,name+".png"),ImageFormat.Png);
             }
             void Require(bool ok,string what){if(!ok)throw new Exception(what);}
-            using(var setup=new SetupWindow(@"C:\Users\Alex\AppData\Local\Korvi",()=>{},_=>Task.FromResult(true)){
-                StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)})
-            using(var ready=new System.Windows.Forms.Timer{Interval=50}){
+            foreach(var target in Enum.GetValues<SetupBrowser>()){
+                SetupBrowser? installed=null,opened=null;
+                string root=@"C:\Users\Alex\AppData\Local\Korvi";
+                using var setup=new SetupWindow(root,b=>installed=b,(b,_)=>{opened=b;return Task.FromResult(true);}){
+                    StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)};
+                using var ready=new System.Windows.Forms.Timer{Interval=50};
+                var picker=setup.Controls.OfType<ComboBox>().Single();
+                var name=target.ToString().ToLowerInvariant();
                 setup.Shown+=(_,_)=>setup.BeginInvoke(()=>{
-                    Capture(setup,"install");
-                    setup.Controls.OfType<ActionButton>().Single(b=>b.Text=="Install and open Chrome").PerformClick();
+                    Require(picker.Items.Count==3 && picker.DropDownStyle==ComboBoxStyle.DropDownList,"Browser selector");
+                    picker.SelectedItem=target;
+                    Require(picker.Enabled && picker.Visible,"Choose a browser before installation");
+                    Capture(setup,target==SetupBrowser.Chrome?"install":"install-"+name);
+                    setup.Controls.OfType<ActionButton>().Single(b=>b.Text=="Install and open "+target).PerformClick();
+                    Require(!picker.Enabled,"Selection locked while installing");
                     ready.Start();
                 });
                 ready.Tick+=(_,_)=>{
                     if(!setup.Installed)return;
                     ready.Stop();
-                    Require(setup.Controls.OfType<TextBox>().Single().Text==@"C:\Users\Alex\AppData\Local\Korvi\extension","Installer shows exact permanent folder");
+                    Require(installed==target && opened==target && !picker.Visible,"Selected browser only");
+                    Require(setup.Controls.OfType<TextBox>().Single().Text==target.Selection(root),"Path for selected browser");
                     Require(setup.Controls.OfType<ActionButton>().Any(b=>b.Visible && b.Text=="Copy path"),"Copy path control");
-                    Capture(setup,"chrome");
+                    Require(setup.Controls.OfType<Label>().Any(l=>l.Visible && l.Text.Contains(target.Address())),"Selected browser URL");
+                    Capture(setup,name);
                     setup.Close();
                 };
                 setup.ShowDialog();
                 Require(setup.Installed,"Installer completed");
             }
-            using(var fallback=new SetupWindow(@"C:\Users\Alex\AppData\Local\Korvi",()=>{},_=>Task.FromResult(false)){
+            using(var fallback=new SetupWindow(@"C:\Users\Alex\AppData\Local\Korvi",_=>{},(_,_)=>Task.FromResult(false)){
                 StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)})
             using(var ready=new System.Windows.Forms.Timer{Interval=60}){
                 fallback.Shown+=(_,_)=>fallback.BeginInvoke(()=>{
-                    fallback.Controls.OfType<ActionButton>().Single(b=>b.Text=="Install and open Chrome").PerformClick();
+                    fallback.Controls.OfType<ComboBox>().Single().SelectedItem=SetupBrowser.Firefox;
+                    fallback.Controls.OfType<ActionButton>().Single(b=>b.Text=="Install and open Firefox").PerformClick();
                     ready.Start();
                 });
                 ready.Tick+=(_,_)=>{
                     if(!fallback.Installed)return;
                     ready.Stop();
-                    Require(fallback.Controls.OfType<Label>().Any(l=>l.Visible && l.Text.Contains(ChromeSetup.Address)),
-                        "Manual instructions remain available without Chrome");
-                    Require(fallback.Controls.OfType<ActionButton>().Any(b=>b.Visible && b.Enabled && b.Text=="Open Chrome"),
-                        "Chrome launch can be retried");
+                    Require(fallback.Controls.OfType<Label>().Any(l=>l.Visible && l.Text.Contains(SetupBrowser.Firefox.Address())),
+                        "Manual instructions remain available without the selected browser");
+                    Require(fallback.Controls.OfType<ActionButton>().Any(b=>b.Visible && b.Enabled && b.Text=="Open Firefox"),
+                        "Browser launch can be retried");
                     fallback.Close();
                 };
                 fallback.ShowDialog();
@@ -178,7 +190,7 @@ sealed partial class Window
             view.Reveal();
             m.Configure(m.Settings with{OnClose=CloseAction.Exit});
             view.Close();Require(view.IsDisposed,"Exit action");
-            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS setup screens, Chrome fallback, window layouts, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
+            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS Chrome, Opera and Firefox setup screens, missing browser fallback, window layouts, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
             return 0;
         }catch(Exception ex){File.WriteAllText(Path.Combine(path,"visual.txt"),ex.ToString());return 1;}
     }

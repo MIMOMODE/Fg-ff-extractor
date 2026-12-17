@@ -9,7 +9,7 @@ Peers can see your IP address and receive data. Turn this off in the
 extension's Settings before adding a page if you want to review it.
 Hashes cannot prove a file is safe. Leave blocked files in quarantine.
 For illustrated instructions and the verification steps, visit
-https://github.com/MIMOMODE/korvi/tree/v1.0
+https://github.com/MIMOMODE/korvi/releases/tag/v1.0
 
 WHAT CHANGED
 
@@ -23,21 +23,22 @@ manager from the tray before upgrading, then reload the browser extension.
 GET STARTED
 
 1. Download Korvi-Manager-v1.0-setup.exe. Exit any running Korvi Manager
-   from its tray menu. Verify the source before running setup. The EXE
-   has a detached project signature and no Authenticode signature.
-2. Choose Install and open Chrome. The installer saves both Korvi Manager
-   and the extension for your Windows account. No ZIP is required.
-3. Select Copy path in setup. At chrome://extensions/ enable Developer
-   mode and click Load unpacked. Paste the path into the folder picker
-   and click Select Folder. Keep the folder in place.
+   from its tray menu. The release notes include the SHA-256 and project
+   signature. The EXE has no Windows Authenticode signature.
+2. Choose Chrome, Opera or Firefox from the Browser dropdown. For Opera
+   GX, choose Opera. Click Install and open, then Copy path.
+3. For Chrome or Opera, open chrome://extensions/ or opera://extensions/.
+   Enable Developer mode, click Load unpacked and select the copied folder.
    %LOCALAPPDATA%\Korvi\extension
-4. If you already loaded this folder, click Reload on the Korvi card.
-   Refresh open pages. In Korvi, select Settings > Open Korvi Manager
-   to check the connection. Sending files starts the manager on demand.
+   For Firefox, open about:debugging#/runtime/this-firefox and click Load
+   Temporary Add-on. Paste the file path and click Open. The add-on is
+   unsigned. Repeat this step after restarting Firefox.
+   %LOCALAPPDATA%\Korvi\firefox\manifest.json
+4. Keep the files in place. Refresh open pages and choose Settings >
+   Open Korvi Manager to test the connection. The manager starts on demand.
 
-If Chrome is unavailable, open chrome://extensions/ later or use
-edge://extensions/ in Edge. Choose the same folder. For JDownloader
-alone you can still use the separate extension ZIP.
+Run setup again to add another browser. To use JDownloader, choose it in
+the extension’s Settings and open JDownloader on this PC.
 
 Paste one article in Extract, click the button on a supported game page
 or enter up to 40 articles in Queue, one per line. Check your language
@@ -69,7 +70,7 @@ manager handles the free countdown. If the row is waiting in Review,
 extract the same article again. A match reuses the row and folder.
 Matching metadata cannot guarantee the exact build or bundled DLC.
 Allow the new host and redirect permissions when reloading the extension.
-For an attachment choose Open and collect torrent, allow Chrome's
+For an attachment choose Open and collect torrent, allow your browser’s
 downloads permission and complete any host verification. Leave the file
 in your Windows profile's Downloads folder with its original name. The
 manager can collect it automatically for 15 minutes. For other folders
@@ -141,13 +142,16 @@ Remove the extension in your browser. This preserves files and settings.
 الحد وتغيير سلوك إغلاق النافذة من الإعدادات. لكل لعبة جديدة مجلد باسمها.
 
 حمّل Korvi-Manager-v1.0-setup.exe فقط. أغلق المدير من منطقة الإعلام
-إن كان يعمل. اختر Install and open Chrome لتثبيت المدير وحفظ ملفات
-الإضافة في مجلد دائم. اضغط Copy path لنسخ المسار.
-افتح chrome://extensions/ وفعّل وضع المطوّر واختر تحميل إضافة غير
-مضغوطة. الصق المسار في نافذة اختيار المجلد وأكّد الاختيار.
+إن كان يعمل. من قائمة Browser اختر Chrome أو Opera أو Firefox، ثم
+اضغط Install and open وبعدها Copy path لنسخ المسار. اختر Opera لمتصفح Opera GX.
+في كروم أو أوبرا افتح chrome://extensions/ أو opera://extensions/ وفعّل
+وضع المطوّر. اختر تحميل إضافة غير مضغوطة والصق مسار المجلد ثم أكّد الاختيار.
 %LOCALAPPDATA%\Korvi\extension
-احتفظ بالمجلد في مكانه. إذا سبق تحميل الإضافة من المجلد نفسه، اضغط
-على إعادة التحميل. في Edge استخدم edge://extensions/ مع المجلد نفسه.
+في فايرفوكس افتح about:debugging#/runtime/this-firefox واختر تحميل إضافة
+مؤقتة. الصق مسار الملف واضغط فتح. الإضافة غير موقّعة من موزيلا، لذا أعد
+هذه الخطوة بعد كل إعادة تشغيل لفايرفوكس.
+%LOCALAPPDATA%\Korvi\firefox\manifest.json
+احتفظ بالملفات في مكانها وشغّل برنامج التثبيت مجددًا لإضافة متصفح آخر.
 
 اختر مدير التنزيل من الإعدادات. عند إرسال الملفات يبدأ تطبيق ويندوز
 تلقائيًا. اختر لغات اللعبة والملفات الاختيارية. يمكنك تفعيل الإرسال

@@ -18,29 +18,50 @@ static class Bridge
     internal static string Installed=>Path.Combine(Home,"Korvi.Manager.exe");
     public static bool IsInstalled=>StringComparer.OrdinalIgnoreCase.Equals(Environment.ProcessPath,Installed);
 
-    static readonly string[] Registrations=[@"Software\Google\Chrome",@"Software\Microsoft\Edge",@"Software\Chromium"];
-    static string Manifest=>Path.Combine(Home,"native.json");
+    public const string FirefoxId="korvi@mimomode.github.io";
+    public const string FirefoxManifest=Host+".json";
+    internal static string HostName(SetupBrowser target)=>target==SetupBrowser.Firefox?FirefoxManifest:"native.json";
+    static string Manifest(SetupBrowser target)=>Path.Combine(Home,HostName(target));
+
+    // Opera on Windows shares Chrome's native host registry. Retain the Edge and Chromium integrations.
+    internal static string[] Registrations(SetupBrowser target)=>target switch{
+        SetupBrowser.Chrome=>[@"Software\Google\Chrome",@"Software\Microsoft\Edge",@"Software\Chromium"],
+        SetupBrowser.Opera=>[@"Software\Google\Chrome"],
+        SetupBrowser.Firefox=>[@"Software\Mozilla"],
+        _=>throw new ArgumentOutOfRangeException(nameof(target))
+    };
+
+    // Firefox passes the native manifest path and add-on ID. Chromium passes an origin.
+    internal static bool IsFirefoxHost(string[] args)=>args.Length==2 &&
+        string.Equals(args[0],Manifest(SetupBrowser.Firefox),StringComparison.OrdinalIgnoreCase) && args[1]==FirefoxId;
+
     public static void Unregister(){
-        foreach(var browser in Registrations){
+        foreach(var target in new[]{SetupBrowser.Chrome,SetupBrowser.Firefox})
+        foreach(var browser in Registrations(target)){
             using var parent=Registry.CurrentUser.OpenSubKey(browser+@"\NativeMessagingHosts",true);
             if(parent==null)continue;
             using var entry=parent.OpenSubKey(Host);
-            if(!StringComparer.OrdinalIgnoreCase.Equals(entry?.GetValue("") as string,Manifest))continue;
+            if(!StringComparer.OrdinalIgnoreCase.Equals(entry?.GetValue("") as string,Manifest(target)))continue;
             parent.DeleteSubKey(Host,false);
         }
         if(AutoLaunch) AutoLaunch=false;
     }
-    internal static byte[] HostFile(string executable)=>JsonSerializer.SerializeToUtf8Bytes(new {
-        name=Host,description="Korvi Manager",path=executable,type="stdio",allowed_origins=new[]{Origin}
-    });
-    internal static void Register(){
+
+    internal static byte[] HostFile(string executable,SetupBrowser target)=>target==SetupBrowser.Firefox
+        ?JsonSerializer.SerializeToUtf8Bytes(new {
+            name=Host,description="Korvi Manager",path=executable,type="stdio",allowed_extensions=new[]{FirefoxId}
+        })
+        :JsonSerializer.SerializeToUtf8Bytes(new {
+            name=Host,description="Korvi Manager",path=executable,type="stdio",allowed_origins=new[]{Origin}
+        });
+    internal static void Register(SetupBrowser target){
         var previous=new Dictionary<string,string?>();
         try {
-            foreach(string browser in Registrations){
+            foreach(string browser in Registrations(target)){
                 string path=browser+@"\NativeMessagingHosts\"+Host;
                 using var key=Registry.CurrentUser.CreateSubKey(path);
                 previous[path]=key.GetValue("") as string;
-                key.SetValue("",Manifest);
+                key.SetValue("",Manifest(target));
             }
         }catch{
             foreach(var (path,old) in previous){

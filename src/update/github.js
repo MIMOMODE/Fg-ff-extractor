@@ -11,6 +11,8 @@ export function selectRelease(metadata,current) {
   if (!newer(version,current)) return null;
   const name=PRODUCT+"-v"+version+".zip";
   const assets=metadata.assets?.filter(a=>a.name===name && a.state==="uploaded");
+  if(assets?.length===0 && metadata.assets.some(a=>a.name===PRODUCT+"-Manager-v"+version+"-setup.exe" && a.state==="uploaded"))
+    throw failure("manualUpdate");
   ensure(assets?.length===1);
   const {id,digest,size}=assets[0];
   ensure(Number.isSafeInteger(id) && id>0 && /^sha256:[a-f0-9]{64}$/.test(digest));

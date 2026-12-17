@@ -33,14 +33,52 @@ static partial class Checks
             Expect(files.Length>20 && files.All(p=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(folder,p.Name))))
                 .Equals(p.Value.GetString(),StringComparison.OrdinalIgnoreCase)),"All installed extension files match the embedded catalog");
         }
-        var html=File.ReadAllText(Path.Combine(root,ChromeSetup.Guide));
-        Expect(html.Contains("&amp;") && html.Contains("Load unpacked") && html.Contains(ChromeSetup.Address) &&
+        var html=File.ReadAllText(Path.Combine(root,SetupBrowser.Chrome.Guide()));
+        Expect(html.Contains("&amp;") && html.Contains("Load unpacked") && html.Contains(SetupBrowser.Chrome.Address()) &&
             File.Exists(Path.Combine(root,"LIS-MOI.txt")) && File.Exists(Path.Combine(root,"notices","dotnet.txt")),"Setup includes escaped offline instructions, guides and notices");
         string address="file:///C:/Korvi/Chrome%20setup.html#abc";
-        Expect(ChromeSetup.SameAddress("C:/Korvi/Chrome%20setup.html#abc",address) &&
-            ChromeSetup.SameAddress("file:///C:/Korvi/Chrome setup.html#abc",address) &&
-            !ChromeSetup.SameAddress("C:/Korvi/Chrome%20setup.html#def",address) &&
-            !ChromeSetup.SameAddress("https://example.org",address),"Chrome navigation requires the unique setup page URL");
+        Expect(BrowserSetup.SameAddress("C:/Korvi/Chrome%20setup.html#abc",address) &&
+            BrowserSetup.SameAddress("file:///C:/Korvi/Chrome setup.html#abc",address) &&
+            !BrowserSetup.SameAddress("C:/Korvi/Chrome%20setup.html#def",address) &&
+            !BrowserSetup.SameAddress("https://example.org",address),"Chrome navigation requires the unique setup page URL");
+
+        var ffRoot=Path.Combine(parent,"Firefox install");
+        SetupPackage.InstallInto(ffRoot,source,()=>{},SetupBrowser.Firefox);
+        string fx=SetupBrowser.Firefox.Selection(ffRoot);
+        using(var config=JsonDocument.Parse(File.ReadAllBytes(fx))){
+            var m=config.RootElement;
+            Expect(m.GetProperty("browser_specific_settings").GetProperty("gecko").GetProperty("id").GetString()==Bridge.FirefoxId &&
+                m.GetProperty("background").GetProperty("scripts")[0].GetString()=="src/launch.js" &&
+                !m.GetProperty("background").TryGetProperty("service_worker",out _) && !m.TryGetProperty("key",out _),"Firefox event page, version and pinned ID");
+        }
+        Expect(!File.Exists(Path.Combine(ffRoot,"extension","manifest.json")) && !File.Exists(Path.Combine(ffRoot,"bin","native.json")),
+            "Firefox install skips the Chromium files");
+        using(var config=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(ffRoot,"bin",Bridge.FirefoxManifest)))){
+            var m=config.RootElement;
+            Expect(m.GetProperty("allowed_extensions")[0].GetString()==Bridge.FirefoxId &&
+                m.GetProperty("path").GetString()==Path.Combine(ffRoot,"bin","Korvi.Manager.exe") &&
+                !m.TryGetProperty("allowed_origins",out _),"Firefox native manifest allows only Korvi");
+        }
+        string hostPath=Path.Combine(Bridge.Root,"bin",Bridge.FirefoxManifest);
+        Expect(Bridge.IsFirefoxHost([hostPath,Bridge.FirefoxId]) &&
+            !Bridge.IsFirefoxHost([hostPath,"other@example.com"]) && !Bridge.IsFirefoxHost([fx,Bridge.FirefoxId]) &&
+            !Bridge.IsFirefoxHost([hostPath]),"Reject foreign Firefox host arguments");
+        var firefoxHelp=File.ReadAllText(Path.Combine(ffRoot,SetupBrowser.Firefox.Guide()));
+        Expect(firefoxHelp.Contains("Load Temporary Add-on") && firefoxHelp.Contains("manifest.json") &&
+            firefoxHelp.Contains("about:debugging#/runtime/this-firefox") && firefoxHelp.Contains("restart"),"Firefox help identifies a temporary add-on");
+        var prev=File.ReadAllBytes(fx);
+        SetupPackage.InstallInto(ffRoot,source,()=>{},SetupBrowser.Opera);
+        string operaPath=SetupBrowser.Opera.Selection(ffRoot);
+        Expect(Directory.Exists(operaPath) && File.Exists(Path.Combine(operaPath,"manifest.json")) &&
+            File.ReadAllBytes(fx).AsSpan().SequenceEqual(prev),"Opera and Firefox have separate folders");
+        var operaHelp=File.ReadAllText(Path.Combine(ffRoot,SetupBrowser.Opera.Guide()));
+        Expect(operaHelp.Contains("opera://extensions/") && operaHelp.Contains("Load unpacked") &&
+            !operaHelp.Contains("chrome://"),"Opera opens its own instructions");
+        Expect(Bridge.Registrations(SetupBrowser.Opera).SequenceEqual([@"Software\Google\Chrome"]) &&
+            Bridge.Registrations(SetupBrowser.Firefox).SequenceEqual([@"Software\Mozilla"]),"Browser-specific native registration");
+        SetupPackage.InstallInto(ffRoot,source,()=>{},SetupBrowser.Firefox);
+        Expect(File.Exists(Path.Combine(operaPath,"manifest.json")) && File.Exists(Path.Combine(ffRoot,"bin","native.json")) &&
+            File.Exists(fx),"Returning to Firefox preserves Chromium setup");
 
         Directory.CreateDirectory(Path.GetDirectoryName(saved)!);
         File.WriteAllText(saved,"user settings and queue");
@@ -85,6 +123,7 @@ static partial class Checks
         }
         await Refuse("extension/../other",[],"No traversal from embedded ZIP");
         await Refuse("extension/src/launch.js",Encoding.UTF8.GetBytes("edited"),"No mismatched extension script");
+        await Refuse("firefox/src/launch.js",Encoding.UTF8.GetBytes("changed"),"Reject damaged Firefox script");
         await Refuse("extension/unlisted.js",[],"No unlisted extension file");
         await Refuse("data/library.v2",[],"Package cannot target the library");
     }

@@ -2,11 +2,11 @@
 
 [Quick start and example](../README.md) · [Français](LIS-MOI.txt) · [العربية](README.txt) · [Release files](https://github.com/MIMOMODE/korvi/releases/tag/v1.0)
 
-Use the popup for page extraction and the Windows app for downloads. For JDownloader, install only the extension and follow [JDownloader and recovery](#jdownloader-and-recovery).
+Use the popup for page extraction and the Windows app for downloads. To use JDownloader, load the extension from the same installer and follow [JDownloader and recovery](#jdownloader-and-recovery).
 
 | I want to… | Go to |
 | --- | --- |
-| Check the ZIP or setup before opening it | [Verify a download](#verify-a-download) |
+| Verify the installer before opening it | [Verify a download](#verify-a-download) |
 | Choose a folder, limit speed or schedule downloads | [Performance and window behavior](#performance-and-window-behavior) |
 | Pause, resume or delete files | [Download controls](#download-controls) |
 | Select languages, recover missing parts or queue several pages | [Choose files](#choose-files-and-extract) · [Queue and game details](#queue-and-game-details) |
@@ -19,43 +19,59 @@ Use the popup for page extraction and the Windows app for downloads. For JDownlo
 
 ## Verify a download
 
-On the [1.0 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.0), choose the Windows installer. Download its matching `.sha256` and `.sig` files to the same folder. Keep the original filenames.
+On the [Korvi 1.0 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.0), download only **Korvi-Manager-v1.0-setup.exe**. Expand **Verify the installer (optional)** to see the SHA-256 and project signature.
 
-For a quick integrity check, open PowerShell in the download folder and compare the full SHA-256 value with the one in the checksum file. The installer example uses these commands.
+Open PowerShell in your download folder. Run the following command and compare all 64 characters in the **Hash** column with the published SHA-256. Uppercase and lowercase are equivalent.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.0-setup.exe"
-Get-Content -LiteralPath ".\Korvi-Manager-v1.0-setup.exe.sha256"
 ```
 
-To verify the publisher’s project signature as well, use Node.js 22.15+ and a trusted copy of the source with the project public key. From that checkout, point the command to your downloaded ZIP or EXE. This check reads the file without running it.
+For an independent signature check, use Node.js 22.15+ and a trusted Korvi checkout with the project public key. From the checkout, run the following commands in PowerShell. Adjust the path if you saved the EXE outside Downloads. At the prompt, paste the Base64 project signature from the release notes.
 
 ```powershell
-npm run verify:download -- "$HOME\Downloads\Korvi-Manager-v1.0-setup.exe"
+$signature = Read-Host "Paste the Base64 project signature"
+node --input-type=module -e "import { readFile } from 'node:fs/promises'
+import { verifySignature } from './src/update/signature.js'
+await verifySignature(await readFile(process.argv[1]), Buffer.from(process.argv[2], 'base64'))
+console.log('Verified Korvi installer signature')" "$HOME\Downloads\Korvi-Manager-v1.0-setup.exe" $signature
 ```
 
-Look for **Verified project signature and SHA-256**. If either check fails, stop and check the filename, version and source of all three files. The project signature covers the release file. It does not cover content retrieved from third-party hosts.
+The check reads the installer without running it. Look for **Verified Korvi installer signature**. If either check fails, stop and verify the download source. The signature covers the installer only.
 
 ## Install the Windows suite
 
 1. [Download the Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe) and [verify it](#verify-a-download). If Korvi Manager is already running, exit it from the tray first. Windows may show an unknown publisher because the EXE lacks Authenticode signing.
-2. Run **Korvi-Manager-v1.0-setup.exe** and choose **Install and open Chrome**. The EXE includes the runtime, browser files, guides and third-party notices. Setup registers the native messaging host for this Windows account in Chrome, Edge and Chromium.
-3. Click **Copy path** in the setup window. On the Extensions page, turn on **Developer mode** and click **Load unpacked**. Paste the folder path in the picker and select **Select Folder**. Chrome requires this one-time step.
+2. Run **Korvi-Manager-v1.0-setup.exe**. Choose **Chrome**, **Opera** or **Firefox** from the **Browser** dropdown before clicking **Install and open**. Choose Opera for Opera GX.
+3. Click **Copy path** in setup. Follow the instructions for your browser.
 
-![Chrome setup guide showing Copy path and the extension folder](setup-chrome.png)
+| Browser | Page to open if needed | What to do |
+| --- | --- | --- |
+| Chrome | `chrome://extensions/` | Turn on **Developer mode**, choose **Load unpacked**, paste the folder path and click **Select Folder**. |
+| Opera or Opera GX | `opera://extensions/` | Press **Ctrl+Shift+E** in Opera. Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
+| Firefox | `about:debugging#/runtime/this-firefox` | Click **Load Temporary Add-on…**, paste the copied path to `manifest.json` and click **Open**. Repeat after restarting Firefox. |
 
-4. Keep the extension folder in place. You can remove the downloaded setup EXE. Pin Korvi to the toolbar and refresh open game tabs.
-5. Choose **Settings → Download manager → Korvi Manager**, then **Open Korvi Manager**. Future transfers start the app automatically.
+| Chrome | Opera | Firefox |
+| --- | --- | --- |
+| ![Choose a Chrome folder](setup-chrome.png) | ![Choose an Opera folder](setup-opera.png) | ![Select the Firefox manifest](setup-firefox.png) |
+
+Setup installs the manager for your Windows account and registers its native messaging host. Keep the browser files in place. You can remove the installer. Pin Korvi and refresh open game tabs. Choose **Settings → Download manager → Korvi Manager**, then **Open Korvi Manager** to check the connection.
 
 | What you need | Where to find it |
 | --- | --- |
-| Extension folder to load or update | `%LOCALAPPDATA%\Korvi\extension` |
+| Chrome and Opera folder | `%LOCALAPPDATA%\Korvi\extension` |
+| Firefox manifest | `%LOCALAPPDATA%\Korvi\firefox\manifest.json` |
 | Manager and native host | `%LOCALAPPDATA%\Korvi\bin\Korvi.Manager.exe` |
-| Offline Chrome instructions | `%LOCALAPPDATA%\Korvi\Chrome setup.html` |
+| Offline instructions | `Chrome setup.html`, `Opera setup.html` or `Firefox setup.html` in `%LOCALAPPDATA%\Korvi` |
 | Quick guides | `README.txt` and `LIS-MOI.txt` in `%LOCALAPPDATA%\Korvi` |
-| Browser extension ID | `dnibkfmeiinplijgbpdinhdippkhefli` |
+| Chrome and Opera ID | `dnibkfmeiinplijgbpdinhdippkhefli` |
+| Firefox ID | `korvi@mimomode.github.io` |
 
-If Chrome doesn’t open automatically, type `chrome://extensions/` in its address bar. For Edge use `edge://extensions/`. If the folder is already loaded in your profile, click **Reload** on the Korvi card. Disable any older copy loaded from a different folder. A different extension ID may have separate settings.
+**Opera and Opera GX.** If Opera opens the local guide, use [Opera’s Extensions shortcut](https://help.opera.com/en/extensions/basics/) **Ctrl+Shift+E**. The setup window shows the folder to load.
+
+**Firefox 140 or later.** The bundled add-on is unsigned. [Mozilla’s temporary loader](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) removes it on restart. Repeat the Firefox step with the same manifest. The manager and the files on disk remain installed.
+
+To add another browser, run setup again and select it. Chrome and Opera share one folder. Firefox uses a separate folder. For Edge, select the Chrome option, then load the Chromium folder in `edge://extensions/`. If the folder is already loaded, click **Reload** on its card. Disable older copies loaded from other folders.
 
 With Korvi Manager, **Auto-start torrents** defaults to on for eligible DODI and Online-Fix articles. Peers can see your IP address and receive data. **Auto-start selected files** controls complete archive batches separately.
 
@@ -123,7 +139,7 @@ If **Game** already exists, move it before choosing **Retry extraction** from th
 
 ### Host checks and matching rules
 
-For Online-Fix pages such as DayZ (DayZavr), use the updated Windows manager and extension together. The torrent button can lead through an Online-Fix countdown to a public MEGA folder. The native host waits for the countdown, retrieves a single torrent and checks its integrity and multipart client name. The extension receives the verified magnet. The share key stays out of Chrome history and saved transfer requests. The manager uses its list of public trackers for this route. Passwords, challenges, multiple targets and unknown formats stop automatic resolution. A self-extracting first volume can be an executable. The manager never runs it. A matching hash does not certify that an installer is safe.
+For Online-Fix pages such as DayZ (DayZavr), use the updated Windows manager and extension together. The torrent button can lead through an Online-Fix countdown to a public MEGA folder. The native host waits for the countdown, retrieves a single torrent and checks its integrity and multipart client name. The extension receives the verified magnet. The share key stays out of browser history and saved transfer requests. The manager uses its list of public trackers for this route. Passwords, challenges, multiple targets and unknown formats stop automatic resolution. A self-extracting first volume can be an executable. The manager never runs it. A matching hash does not certify that an installer is safe.
 
 Keep the small Zovo countdown window visible. The extension follows the publisher’s Visit link, checks the resulting host page and tries alternatives. In Auto-start mode it can request the public **Free Download** step for a matching Up-4ever torrent. A filename on a form alone cannot start a download.
 
@@ -141,7 +157,7 @@ Some older catalog torrents end with a small web shortcut sharing the installer�
 
 If the catalog has no unambiguous match and a host needs verification, open the matching torrent page from the result and complete the host’s check. Keep that page open. For the first 15 minutes after starting the current job, Auto-start can detect a newly loaded matching host page and look for a single visible torrent link. **Retry** checks open pages and the saved destinations without repeating resolved countdowns. Restarting the browser or opening another job ends this automatic follow-up. A blocked, deleted or ambiguous file may remain unavailable.
 
-When a supported page advertises the exact torrent filename, choose **Open and collect torrent**. Allow the optional Chrome downloads permission to collect attachments. Complete any verification on the host. Leave Chrome’s download destination at the Windows profile’s default Downloads folder and keep the original filename. For 15 minutes the extension can match a newly completed download by source, filename and time. The updated manager checks size, modification time, torrent identity, members and title before queuing it. It preserves the original file. A different download folder, a renamed file, missing origin information or denied permission may require **Open torrent**. The extension cannot solve a CAPTCHA.
+When a supported page advertises the exact torrent filename, choose **Open and collect torrent**. Allow the browser’s optional downloads permission to collect attachments. Complete any verification on the host. Leave the browser’s download destination at the Windows profile’s default Downloads folder and keep the original filename. For 15 minutes the extension can match a newly completed download by source, filename and time. The updated manager checks size, modification time, torrent identity, members and title before queuing it. It preserves the original file. A different download folder, a renamed file, missing origin information or denied permission may require **Open torrent**. The extension cannot solve a CAPTCHA.
 
 Local files opened with **Open torrent**, FitGirl torrents and restored jobs retain the existing review flow. Turn off **Auto-start torrents** to choose when to send fresh article torrents. File and piece checks cannot establish publisher identity or rule out malware. Scan downloads before opening anything. Use only authorized files.
 
@@ -188,7 +204,7 @@ One extraction runs at a time. Close the popup freely and reopen it to check pro
 
 ## Updates
 
-The updater handles signed stable extension releases only. Install Windows manager updates manually. Choose **Settings → Check for updates**. A newer release opens a small installation window after confirmation. Choose the extracted extension folder when requested. Keep the installation window open until the extension reloads. Folder access can be reused while permission lasts.
+Run the latest EXE for installer-only releases and for Firefox. Choose the same browser and reload the extension. The in-browser updater handles signed stable extension archives in supported Chromium browsers. Choose **Settings → Check for updates**. A newer release opens a small installation window after confirmation. Choose the extracted extension folder when requested. Keep the installation window open until the extension reloads. Folder access can be reused while permission lasts.
 
 The updater requires a detached ECDSA P-256 signature over the ZIP, verified with the installed public key. It also checks GitHub’s asset digest, the file inventory and the installed files. Changes to managed files or checked manifest permissions stop the update. It writes the manifest last and attempts to restore files on failure. A missing or invalid signature blocks installation. Independent verification applies to in-app updates from this version onward. The first installation must come from a trusted source. For a development checkout use Git to manage updates.
 

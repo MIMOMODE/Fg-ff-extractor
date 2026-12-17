@@ -24,15 +24,15 @@ Run `npm run suite` in the maintainer’s signing profile. This produces three p
 | --- | --- |
 | `Korvi-v1.0.zip` | Deterministic extension archive with `manifest.json` at its root |
 | `Korvi-Manager-v1.0-setup.exe` | Recommended single download with the manager, native host, extension, guides and notices |
-| `Korvi-Suite-v1.0.zip` | Optional compatibility archive for existing ZIP links |
+| `Korvi-Suite-v1.0.zip` | Local compatibility archive for packaging tests |
 
 Signatures use ECDSA P-256, SHA-256 and the 64-byte IEEE P1363 format. The build checks exact bytes, SHA-256, signatures and rejection of modified bytes. Use `npm run sign` and `npm run verify` for the extension alone. See [Verify a download](GUIDE.md#verify-a-download) for independent verification.
 
 ## Publish the reviewed tag
 
 1. Review the source, inventory, permissions and [test coverage](TESTING.md). Confirm the setup filename ends in `-setup.exe`. Verify the popup, manager, automation settings and queue in an isolated profile.
-2. Create a draft release in [MIMOMODE/korvi](https://github.com/MIMOMODE/korvi/releases) for the reviewed commit. Use the [release notes](RELEASE-1.0.md) and upload all nine matching files.
-3. Compare filenames, byte counts and GitHub SHA-256 digests with the local artifacts. Publish the verified stable release and check the public tag and download links.
-4. Check the extension’s update feed. It accepts only newer stable releases with the exact archive name, digest and project signature. Users install Windows updates separately after exiting the tray app.
+2. For [Korvi 1.0](https://github.com/MIMOMODE/korvi/releases/tag/v1.0), keep only the verified setup EXE in the release assets. Keep the ZIPs and verification files with the local build. The [release notes](RELEASE-1.0.md) show the EXE’s SHA-256 and Base64 project signature under **Verify the installer**. Use the signature for the published bytes.
+3. Check that GitHub reports one uploaded asset with the expected filename, size and SHA-256. Verify the public download and its signature. GitHub supplies two source archives separately.
+4. Check the extension’s update feed. A 1.0 installation ignores the matching version. To deliver a newer extension through the 1.0 updater, the newer release must supply its versioned extension ZIP and detached signature as assets. An EXE alone supports manual upgrades only.
 
 For subsequent releases keep the displayed version, download names, tagged sources and release documentation in sync.

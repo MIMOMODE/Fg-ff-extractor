@@ -36,6 +36,32 @@ test("release policy compares numeric stable versions and only uses the exact as
   }
 });
 
+test("an installer-only release is current or requires a manual update",()=>{
+  const release={...metadata,assets:[{name:PRODUCT+"-Manager-v"+version+"-setup.exe",state:"uploaded"}]};
+  assert.equal(selectRelease(release,version),null);
+  assert.throws(()=>selectRelease(release,previous.version),{code:"manualUpdate"});
+});
+
+test("the Firefox event page uses the same reviewed scripts, version and permissions",async()=>{
+  const firefox=await bundle({firefox:true});
+  const gecko=firefox.manifest.browser_specific_settings.gecko;
+  assert.equal(gecko.id,"korvi@mimomode.github.io");
+  assert.equal(firefox.manifest.version,version);
+  assert.deepEqual(firefox.manifest.background,{scripts:["src/launch.js"],type:"module"});
+  assert.equal(firefox.manifest.key,undefined);
+  assert.equal(firefox.manifest.minimum_chrome_version,undefined);
+  for(const key of ["permissions","optional_permissions","host_permissions","content_security_policy"])
+    assert.deepEqual(firefox.manifest[key],manifest[key]);
+  const hashes=JSON.parse(firefox.index).files;
+  for(const [path,bytes] of firefox.entries){
+    if(path===CATALOG) continue;
+    if(path!=="manifest.json")assert.deepEqual(bytes,entries.get(path));
+    assert.equal(hashes[path],await sha256(bytes));
+  }
+  assert.equal(firefox.entries.size,entries.size);
+  assert.deepEqual((await bundle()).manifest,manifest);
+});
+
 test("only the release API supplies metadata and bytes, without credentials",async t=>{
   const api="https://api.github.com/repos/MIMOMODE/korvi/releases/";
   const requests=[];

@@ -92,7 +92,7 @@ function update() {
 }
 
 async function init() {
-  await chrome.storage.local.setAccessLevel({accessLevel:"TRUSTED_CONTEXTS"});
+  await chrome.storage.local.setAccessLevel?.({accessLevel:"TRUSTED_CONTEXTS"});
   const local=await chrome.storage.local.get(["settings","recent","line","nativePending"]);
   settings=preferences(local.settings || {language:chooseLanguage(navigator.language),manager:!!chrome.runtime.connectNative});
 

@@ -7,7 +7,6 @@ namespace Korvi;
 
 static class SetupPackage
 {
-    const string Inventory="extension/release-files.json";
     public static bool IsInstaller(string path)=>Regex.IsMatch(Path.GetFileName(path),
         @"-setup(?: \([0-9]+\))?\.exe$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 
@@ -27,7 +26,7 @@ static class SetupPackage
         foreach(var e in zip.Entries){
             string name=e.FullName;
             if(name.Contains('\\') || name.Length>200 || e.Length>left ||
-                !(name.StartsWith("extension/",StringComparison.Ordinal) ||
+                !(name.StartsWith("extension/",StringComparison.Ordinal) || name.StartsWith("firefox/",StringComparison.Ordinal) ||
                   name.StartsWith("notices/",StringComparison.Ordinal) || name is "README.txt" or "LIS-MOI.txt"))
                 throw new InvalidDataException("Invalid setup entry.");
             foreach(string part in name.Split('/'))Guard.FileName(part);
@@ -37,38 +36,52 @@ static class SetupPackage
             input.ReadExactly(bytes);
             if(input.ReadByte()!=-1 || !files.TryAdd(name,bytes))throw new InvalidDataException("Invalid or duplicate file.");
         }
-        using var catalog=JsonDocument.Parse(files[Inventory]);
-        using var manifest=JsonDocument.Parse(files["extension/manifest.json"]);
-        CheckIdentity(manifest.RootElement);
+        Validate(files,SetupBrowser.Chrome);
+        Validate(files,SetupBrowser.Firefox);
+        return files;
+    }
+
+    static void Validate(Dictionary<string,byte[]> files,SetupBrowser target){
+        string prefix=target.Folder()+"/",inventory=prefix+"release-files.json";
+        using var catalog=JsonDocument.Parse(files[inventory]);
+        using var manifest=JsonDocument.Parse(files[prefix+"manifest.json"]);
+        CheckIdentity(manifest.RootElement,target);
         foreach(var doc in new[]{manifest,catalog}){
             var root=doc.RootElement;
             if(root.GetProperty("name").GetString()!="Korvi" || root.GetProperty("version").GetString()!=Application.ProductVersion)
                 throw new InvalidDataException("The extension version does not match this installer.");
         }
-        var verified=new HashSet<string>(StringComparer.OrdinalIgnoreCase){Inventory};
+        var verified=new HashSet<string>(StringComparer.OrdinalIgnoreCase){inventory};
         foreach(var entry in catalog.RootElement.GetProperty("files").EnumerateObject()){
-            string path="extension/"+entry.Name;
+            string path=prefix+entry.Name;
             if(!verified.Add(path) || !files.TryGetValue(path,out var bytes) ||
                 !string.Equals(Convert.ToHexString(SHA256.HashData(bytes)),entry.Value.GetString(),StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("The extension integrity check failed.");
         }
-        if(files.Keys.Any(p=>p.StartsWith("extension/",StringComparison.Ordinal) && !verified.Contains(p))
-            || !files.ContainsKey("extension/index.html") || !files.ContainsKey("extension/src/launch.js"))
+        if(files.Keys.Any(p=>p.StartsWith(prefix,StringComparison.Ordinal) && !verified.Contains(p))
+            || !files.ContainsKey(prefix+"index.html") || !files.ContainsKey(prefix+"src/launch.js"))
             throw new InvalidDataException("Incomplete extension package.");
-        return files;
     }
 
-    static void CheckIdentity(JsonElement manifest){
+    static void CheckIdentity(JsonElement manifest,SetupBrowser target){
+        if(manifest.GetProperty("manifest_version").GetInt32()!=3)
+            throw new InvalidDataException("Expected a Manifest V3 extension.");
+        if(target==SetupBrowser.Firefox){
+            if(manifest.GetProperty("browser_specific_settings").GetProperty("gecko").GetProperty("id").GetString()!=Bridge.FirefoxId ||
+               manifest.GetProperty("background").GetProperty("scripts")[0].GetString()!="src/launch.js")
+                throw new InvalidDataException("This folder contains a different Firefox add-on.");
+            return;
+        }
         var hash=SHA256.HashData(manifest.GetProperty("key").GetBytesFromBase64());
         var id=new string(Convert.ToHexString(hash.AsSpan(0,16)).Select(c=>(char)('a'+Convert.ToInt32(c.ToString(),16))).ToArray());
-        if("chrome-extension://"+id+"/"!=Bridge.Origin || manifest.GetProperty("manifest_version").GetInt32()!=3)
+        if("chrome-extension://"+id+"/"!=Bridge.Origin)
             throw new InvalidDataException("This folder contains a different browser extension.");
     }
 
-    public static void Install(){
+    public static void Install(SetupBrowser target){
         using var mutex=new Mutex(true,@"Local\"+Bridge.Pipe+".Install",out bool first);
         if(!first)throw new IOException("Another Korvi installer is already running.");
-        InstallInto(Bridge.Root,Environment.ProcessPath!,Bridge.Register);
+        InstallInto(Bridge.Root,Environment.ProcessPath!,()=>Bridge.Register(target),target);
     }
 
     static void CheckPath(string root,string relative){
@@ -83,19 +96,22 @@ static class SetupPackage
     }
 
     // Only replace files shipped by this build, keeping the library, downloads and any unrelated files intact.
-    internal static void InstallInto(string root,string source,Action register){
+    internal static void InstallInto(string root,string source,Action register,SetupBrowser target=SetupBrowser.Chrome){
         using var stream=Embedded();
         var files=Read(stream);
+        string folder=target.Folder();
+        string other=target==SetupBrowser.Firefox?"extension/":"firefox/";
+        foreach(var name in files.Keys.Where(n=>n.StartsWith(other,StringComparison.Ordinal)).ToArray())files.Remove(name);
         Guard.SafeDirectory(root);
         string exe="bin/Korvi.Manager.exe";
         string installed=Path.Combine(root,"bin","Korvi.Manager.exe");
-        string manifest=Path.Combine(root,"extension","manifest.json");
-        files.Add("bin/native.json",Bridge.HostFile(installed));
-        files.Add(ChromeSetup.Guide,ChromeSetup.GuideContent(Path.Combine(root,"extension")));
+        string manifest=Path.Combine(root,folder,"manifest.json");
+        files.Add("bin/"+Bridge.HostName(target),Bridge.HostFile(installed,target));
+        files.Add(target.Guide(),BrowserSetup.GuideContent(target,root));
         foreach(var path in files.Keys.Append(exe))CheckPath(root,path);
         if(File.Exists(manifest)){
             using var previous=JsonDocument.Parse(File.ReadAllBytes(manifest));
-            CheckIdentity(previous.RootElement);
+            CheckIdentity(previous.RootElement,target);
             var existing=Version.Parse(previous.RootElement.GetProperty("version").GetString()!);
             if(existing>Version.Parse(Application.ProductVersion!))
                 throw new InvalidOperationException("A newer Korvi extension is installed. Download the latest installer.");
@@ -111,7 +127,7 @@ static class SetupPackage
                 File.Copy(source,Path.Combine(stage,"manager.new"));
                 paths.Add(exe);
             }
-            foreach(var (path,data) in files.OrderBy(item=>item.Key=="extension/manifest.json")){
+            foreach(var (path,data) in files.OrderBy(item=>item.Key==folder+"/manifest.json")){
                 string destination=Path.Combine(root,path);
                 if(File.Exists(destination) && new FileInfo(destination).Length==data.Length &&
                    File.ReadAllBytes(destination).AsSpan().SequenceEqual(data))continue;

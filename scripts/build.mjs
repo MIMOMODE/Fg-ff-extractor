@@ -51,12 +51,20 @@ async function collect(folder,list) {
 }
 
 // Chrome compares numeric versions. Only prerelease downloads use the display label.
-export async function bundle() {
+export async function bundle({firefox=false}={}) {
   const paths=["manifest.json","index.html"];
   for (const folder of ["_locales","assets","src"]) await collect(folder,paths);
   const entries=new Map();
   for(const path of paths.sort()) entries.set(path,await readFile(join(root,path)));
   const manifest=JSON.parse(entries.get("manifest.json"));
+  if(firefox){
+    delete manifest.key;
+    delete manifest.minimum_chrome_version;
+    delete manifest.version_name;
+    manifest.background={scripts:[manifest.background.service_worker],type:"module"};
+    manifest.browser_specific_settings={gecko:{id:"korvi@mimomode.github.io",strict_min_version:"140.0"}};
+    entries.set("manifest.json",Buffer.from(JSON.stringify(manifest,null,2)+"\n"));
+  }
   const catalog={name:manifest.name,version:manifest.version,files:{}};
   for(const [path,bytes] of entries) catalog.files[path]=await sha256(bytes);
   validateCatalog(catalog,manifest.version);

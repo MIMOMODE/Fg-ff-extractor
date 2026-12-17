@@ -1,8 +1,8 @@
 # <img src="assets/mark.svg" width="46" height="46" alt="" align="absmiddle"> Korvi 1.0
 
-**Queue pages in Chrome or Edge. Manage the downloads on Windows.** Korvi finds file links, groups the parts by title and sends your selection to Korvi Manager or JDownloader 2. The extension supports English, French and Arabic.
+**Queue pages in Chrome, Opera or Firefox. Manage the downloads on Windows.** Korvi finds file links, groups the parts by title and sends your selection to Korvi Manager or JDownloader 2. The extension supports English, French and Arabic.
 
-**[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe)** · [All files and signatures](https://github.com/MIMOMODE/korvi/releases/tag/v1.0) · [User guide](docs/GUIDE.md) · [Français](docs/LIS-MOI.txt) · [العربية](docs/README.txt)
+**[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe)** · [Release notes and verification](https://github.com/MIMOMODE/korvi/releases/tag/v1.0) · [User guide](docs/GUIDE.md) · [Français](docs/LIS-MOI.txt) · [العربية](docs/README.txt)
 
 ![Korvi Manager showing two active transfers, the speed graph, ETA and three download modes](docs/manager.png)
 
@@ -15,20 +15,27 @@
 
 ## Install Korvi on Windows
 
-**[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe)**. This single EXE includes Korvi Manager and the Chrome extension. You can delete the installer after setup.
+**[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe)**. This single EXE includes Korvi Manager and the browser extension. You can delete the installer after setup.
 
-1. Exit any running Korvi Manager from the tray. [Verify the installer](docs/GUIDE.md#verify-a-download), run it and choose **Install and open Chrome**.
-2. In the setup window, click **Copy path**. In Chrome, turn on **Developer mode** and click **Load unpacked**.
-3. Paste the copied path into the folder picker and click **Select Folder**. Keep `%LOCALAPPDATA%\Korvi\extension` in place. If Chrome didn’t open the page, enter `chrome://extensions/` in its address bar.
-4. Pin Korvi to the toolbar and refresh open tabs. Choose **Settings → Open Korvi Manager** in the extension to test the connection. Sending a transfer starts the installed manager automatically.
+1. Exit any running Korvi Manager from the tray. [Verify the installer](docs/GUIDE.md#verify-a-download) and run it.
+2. Choose **Chrome**, **Opera** or **Firefox** in the **Browser** dropdown. Click **Install and open** for that browser.
+3. Click **Copy path**, then follow the matching row below.
 
-| Run the installer | Load the permanent folder in Chrome |
-| --- | --- |
-| ![Install Korvi Manager and save the extension](docs/setup.png) | ![Korvi setup showing Copy path and the steps for Chrome](docs/setup-chrome.png) |
+| Browser | Page to open if needed | What to do |
+| --- | --- | --- |
+| Chrome | `chrome://extensions/` | Turn on **Developer mode**, choose **Load unpacked**, paste the folder path and click **Select Folder**. |
+| Opera or Opera GX | `opera://extensions/` | Press **Ctrl+Shift+E** in Opera. Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
+| Firefox | `about:debugging#/runtime/this-firefox` | Click **Load Temporary Add-on…**, paste the copied path to `manifest.json` and click **Open**. Repeat after restarting Firefox. |
+
+![Korvi Setup with the Browser dropdown before installation](docs/setup.png)
+
+Keep the installed files in place. Pin Korvi to the toolbar, refresh any open game tabs and choose **Settings → Open Korvi Manager** in the extension to check the connection. Sending a transfer starts the manager automatically.
+
+[Chrome instructions](docs/setup-chrome.png) · [Opera instructions](docs/setup-opera.png) · [Firefox instructions](docs/setup-firefox.png)
 
 **Already installed?** If Korvi is loaded from this folder, click **Reload** on its card. If you loaded a previous copy from another folder, disable that copy before loading this one. The installer keeps your Korvi Manager settings and downloads.
 
-**Using JDownloader 2?** Select **JDownloader** under **Download manager** and open JDownloader on the same PC. The [extension ZIP](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-v1.0.zip) also works on its own. Extract it and load the directory containing `manifest.json`. For live progress, [connect MyJDownloader](docs/GUIDE.md#live-jdownloader-progress).
+**Using JDownloader 2?** Select **JDownloader** under **Download manager** and open JDownloader on the same PC. The same installer includes the extension for both managers. For live progress, [connect MyJDownloader](docs/GUIDE.md#live-jdownloader-progress).
 
 ## Try a small download
 

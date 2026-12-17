@@ -4,7 +4,7 @@
 
 [Download the release](https://github.com/MIMOMODE/korvi/releases/tag/v1.0) · [Setup and first download](README.md) · [Release notes](docs/RELEASE-1.0.md)
 
-[One Windows installer](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe) now installs Korvi Manager and saves the matching extension in `%LOCALAPPDATA%\Korvi\extension`. Setup opens Chrome and shows the path to select with **Load unpacked**. Reinstalling preserves the download library.
+[One Windows installer](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe) now installs Korvi Manager and lets you choose Chrome, Opera or Firefox. Setup opens the selected browser and shows the exact folder or manifest to load. Firefox requires reloading the temporary add-on after each restart. Reinstalling preserves the download library.
 
 ### Transfer reliability and extraction
 

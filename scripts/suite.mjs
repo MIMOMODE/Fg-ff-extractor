@@ -35,6 +35,8 @@ async function artifact(name,bytes){
 }
 const kit=new Map();
 for(const [path,bytes] of entries)kit.set("extension/"+path,bytes);
+const firefox=await bundle({firefox:true});
+for(const [path,bytes] of firefox.entries)kit.set("firefox/"+path,bytes);
 for(const doc of ["README.txt","LIS-MOI.txt"])kit.set(doc,await readFile("docs/"+doc));
 const assets=JSON.parse(await readFile("desktop/obj/project.assets.json"));
 const cache=Object.keys(assets.packageFolders)[0];

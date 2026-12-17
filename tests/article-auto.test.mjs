@@ -155,6 +155,27 @@ test("Chrome opaque redirects use only matching extension requests and detach li
   assert.equal(batches[0].files[0].sources[0],torrent);
   assert.ok(removed);
 });
+test("Firefox event-page redirects require the exact extension origin",async t=>{
+  const prior={chrome:globalThis.chrome,location:globalThis.location,document:globalThis.document};
+  t.after(()=>{for(const [key,v] of Object.entries(prior)){if(v===undefined)delete globalThis[key];else globalThis[key]=v;}});
+  let listener;
+  globalThis.document={};
+  globalThis.location={protocol:"moz-extension:",origin:"moz-extension://korvi-test"};
+  globalThis.chrome={tabs:{getCurrent:async()=>undefined},webRequest:{onHeadersReceived:{
+    addListener(fn){listener=fn;},removeListener(){listener=null;}
+  }}};
+  t.mock.method(globalThis,"fetch",async url=>{
+    const emit=(originUrl,value)=>listener({tabId:-1,statusCode:302,url,method:"GET",originUrl,
+      responseHeaders:[{name:"Location",value}]});
+    emit("moz-extension://korvi-test.bad/_generated_background_page.html","wrong");
+    emit("moz-extension://korvi-test/_generated_background_page.html","expected");
+    return {type:"opaqueredirect"};
+  });
+  const {requestLocation}=await import("../src/core/redirect.js");
+  const result=await requestLocation("https://example.com/demo",{signal:new AbortController().signal});
+  assert.equal(result.location,"expected");
+  assert.equal(listener,null);
+});
 test("An unavailable DODI intermediary falls through to a working alternative",async t=>{
   const {requests,batches}=await execute(t,dodi,intermediary+'<a href="https://zovo.to/fallback">Torrent</a>',
     u=>u===short?new Response(null,{status:404}):redirect(torrent));
