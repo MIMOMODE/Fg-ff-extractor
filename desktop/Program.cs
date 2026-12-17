@@ -14,6 +14,7 @@ static class Program
 #if DEBUG
         if(args.Length==2 && args[0]=="--test")return Checks.Run(args[1]).GetAwaiter().GetResult();
 #endif
+        if(args.Length==2 && args[0]=="--verify-package")return SetupPackage.Matches(args[1])?0:2;
         ApplicationConfiguration.Initialize();
 #if DEBUG
         if(args.Length==2 && args[0]=="--visual")return Window.TestView(args[1]);
@@ -23,10 +24,10 @@ static class Program
                 Bridge.Unregister();
                 return 0;
             }
-            if(args.Contains("--install") || Path.GetFileNameWithoutExtension(Environment.ProcessPath)!.EndsWith("-setup",StringComparison.OrdinalIgnoreCase)){
-                if(MessageBox.Show("Install Korvi Manager for this Windows user and connect Chrome and Edge? You can enable startup at sign-in under Settings.","Korvi Manager "+Application.ProductVersion,MessageBoxButtons.OKCancel)==DialogResult.OK)
-                    Bridge.Install();
-                return 0;
+            if(args.Contains("--install") || SetupPackage.IsInstaller(Environment.ProcessPath!)){
+                using var setup=new SetupWindow();
+                Application.Run(setup);
+                return setup.Installed?0:1;
             }
             using var mutex=new Mutex(true,@"Local\"+Bridge.Pipe,out bool first);
             if(!first){

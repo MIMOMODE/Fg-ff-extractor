@@ -1,0 +1,163 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Korvi;
+
+static class SetupPackage
+{
+    const string Inventory="extension/release-files.json";
+    public static bool IsInstaller(string path)=>Regex.IsMatch(Path.GetFileName(path),
+        @"-setup(?: \([0-9]+\))?\.exe$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+
+    static Stream Embedded()=>typeof(SetupPackage).Assembly.GetManifestResourceStream("Korvi.Setup.zip")
+        ??throw new InvalidDataException("Setup files are missing. Download the Korvi installer again.");
+
+    public static bool Matches(string hash){
+        using var stream=Embedded();
+        return Convert.ToHexString(SHA256.HashData(stream)).Equals(hash,StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static Dictionary<string,byte[]> Read(Stream stream){
+        using var zip=new ZipArchive(stream,ZipArchiveMode.Read,true);
+        var files=new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
+        long left=12*1024*1024;
+        if(zip.Entries.Count is 0 or >200)throw new InvalidDataException("Invalid setup contents.");
+        foreach(var e in zip.Entries){
+            string name=e.FullName;
+            if(name.Contains('\\') || name.Length>200 || e.Length>left ||
+                !(name.StartsWith("extension/",StringComparison.Ordinal) ||
+                  name.StartsWith("notices/",StringComparison.Ordinal) || name is "README.txt" or "LIS-MOI.txt"))
+                throw new InvalidDataException("Invalid setup entry.");
+            foreach(string part in name.Split('/'))Guard.FileName(part);
+            left-=e.Length;
+            var bytes=new byte[(int)e.Length];
+            using var input=e.Open();
+            input.ReadExactly(bytes);
+            if(input.ReadByte()!=-1 || !files.TryAdd(name,bytes))throw new InvalidDataException("Invalid or duplicate file.");
+        }
+        using var catalog=JsonDocument.Parse(files[Inventory]);
+        using var manifest=JsonDocument.Parse(files["extension/manifest.json"]);
+        CheckIdentity(manifest.RootElement);
+        foreach(var doc in new[]{manifest,catalog}){
+            var root=doc.RootElement;
+            if(root.GetProperty("name").GetString()!="Korvi" || root.GetProperty("version").GetString()!=Application.ProductVersion)
+                throw new InvalidDataException("The extension version does not match this installer.");
+        }
+        var verified=new HashSet<string>(StringComparer.OrdinalIgnoreCase){Inventory};
+        foreach(var entry in catalog.RootElement.GetProperty("files").EnumerateObject()){
+            string path="extension/"+entry.Name;
+            if(!verified.Add(path) || !files.TryGetValue(path,out var bytes) ||
+                !string.Equals(Convert.ToHexString(SHA256.HashData(bytes)),entry.Value.GetString(),StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The extension integrity check failed.");
+        }
+        if(files.Keys.Any(p=>p.StartsWith("extension/",StringComparison.Ordinal) && !verified.Contains(p))
+            || !files.ContainsKey("extension/index.html") || !files.ContainsKey("extension/src/launch.js"))
+            throw new InvalidDataException("Incomplete extension package.");
+        return files;
+    }
+
+    static void CheckIdentity(JsonElement manifest){
+        var hash=SHA256.HashData(manifest.GetProperty("key").GetBytesFromBase64());
+        var id=new string(Convert.ToHexString(hash.AsSpan(0,16)).Select(c=>(char)('a'+Convert.ToInt32(c.ToString(),16))).ToArray());
+        if("chrome-extension://"+id+"/"!=Bridge.Origin || manifest.GetProperty("manifest_version").GetInt32()!=3)
+            throw new InvalidDataException("This folder contains a different browser extension.");
+    }
+
+    public static void Install(){
+        using var mutex=new Mutex(true,@"Local\"+Bridge.Pipe+".Install",out bool first);
+        if(!first)throw new IOException("Another Korvi installer is already running.");
+        InstallInto(Bridge.Root,Environment.ProcessPath!,Bridge.Register);
+    }
+
+    static void CheckPath(string root,string relative){
+        var current=root;
+        foreach(var part in relative.Split('/')){
+            current=Path.Combine(current,part);
+            try{
+                if(File.GetAttributes(current).HasFlag(FileAttributes.ReparsePoint))
+                    throw new InvalidDataException("A linked setup path was found. Choose a normal installation folder.");
+            }catch(FileNotFoundException){}catch(DirectoryNotFoundException){}
+        }
+    }
+
+    // Only replace files shipped by this build, keeping the library, downloads and any unrelated files intact.
+    internal static void InstallInto(string root,string source,Action register){
+        using var stream=Embedded();
+        var files=Read(stream);
+        Guard.SafeDirectory(root);
+        string exe="bin/Korvi.Manager.exe";
+        string installed=Path.Combine(root,"bin","Korvi.Manager.exe");
+        string manifest=Path.Combine(root,"extension","manifest.json");
+        files.Add("bin/native.json",Bridge.HostFile(installed));
+        files.Add(ChromeSetup.Guide,ChromeSetup.GuideContent(Path.Combine(root,"extension")));
+        foreach(var path in files.Keys.Append(exe))CheckPath(root,path);
+        if(File.Exists(manifest)){
+            using var previous=JsonDocument.Parse(File.ReadAllBytes(manifest));
+            CheckIdentity(previous.RootElement);
+            var existing=Version.Parse(previous.RootElement.GetProperty("version").GetString()!);
+            if(existing>Version.Parse(Application.ProductVersion!))
+                throw new InvalidOperationException("A newer Korvi extension is installed. Download the latest installer.");
+        }
+        string stage=Path.Combine(root,".setup-"+Guid.NewGuid().ToString("N"));
+        var installedFiles=new Stack<(string destination,string? backup)>();
+        bool removeStage=true;
+        try{
+            Guard.SafeDirectory(stage);
+            var paths=new List<string>();
+            // Change the executable first so a running older manager blocks the upgrade before any other change.
+            if(!File.Exists(installed) || !SameFile(installed,source)){
+                File.Copy(source,Path.Combine(stage,"manager.new"));
+                paths.Add(exe);
+            }
+            foreach(var (path,data) in files.OrderBy(item=>item.Key=="extension/manifest.json")){
+                string destination=Path.Combine(root,path);
+                if(File.Exists(destination) && new FileInfo(destination).Length==data.Length &&
+                   File.ReadAllBytes(destination).AsSpan().SequenceEqual(data))continue;
+                string staged=Path.Combine(stage,path);
+                Directory.CreateDirectory(Path.GetDirectoryName(staged)!);
+                File.WriteAllBytes(staged,data);
+                paths.Add(path);
+            }
+            foreach(var path in paths){
+                CheckPath(root,path);
+                string destination=Path.Combine(root,path);
+                string staged=Path.Combine(stage,path==exe?"manager.new":path);
+                Guard.SafeDirectory(Path.GetDirectoryName(destination)!);
+                string? backup=null;
+                try{
+                    if(File.Exists(destination)){
+                        backup=Path.Combine(stage,"old-"+installedFiles.Count);
+                        File.Replace(staged,destination,backup);
+                    }else File.Move(staged,destination);
+                }catch(Exception ex) when(path==exe && ex is IOException or UnauthorizedAccessException){
+                    throw new IOException("Exit Korvi Manager from the system tray, then try again.",ex);
+                }
+                installedFiles.Push((destination,backup));
+            }
+            register();
+        }catch{
+            while(installedFiles.TryPop(out var change)){
+                try{
+                    if(change.backup==null)File.Delete(change.destination);
+                    else File.Move(change.backup,change.destination,true);
+                }catch{removeStage=false;}
+            }
+            if(!removeStage)throw new IOException("Setup could not restore every file. Backups remain in "+stage);
+            throw;
+        }finally{
+            if(removeStage){
+                try{Directory.Delete(stage,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+            }
+        }
+    }
+
+    static bool SameFile(string left,string right){
+        if(StringComparer.OrdinalIgnoreCase.Equals(left,right))return true;
+        if(new FileInfo(left).Length!=new FileInfo(right).Length)return false;
+        using var a=File.OpenRead(left);
+        using var b=File.OpenRead(right);
+        return SHA256.HashData(a).AsSpan().SequenceEqual(SHA256.HashData(b));
+    }
+}

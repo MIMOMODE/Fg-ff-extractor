@@ -1,5 +1,6 @@
-import {readFile,writeFile} from "node:fs/promises";
-import {resolve,join} from "node:path";
+import {readFile,writeFile,mkdir} from "node:fs/promises";
+import {execFileSync} from "node:child_process";
+import {resolve,join,dirname} from "node:path";
 import assert from "node:assert/strict";
 import {bundle,zip} from "./build.mjs";
 import {sha256} from "../src/update/archive.js";
@@ -12,6 +13,7 @@ assert.equal(manifest.version_name,version);
 const packageVersion=version.split(".").length===2?version+".0":version;
 assert.equal(packageVersion,JSON.parse(await readFile("package.json")).version);
 const verify=process.argv.includes("--verify");
+const embed=process.argv[2]==="--embed";
 const setup="Korvi-Manager-v"+version+"-setup.exe";
 const suite="Korvi-Suite-v"+version+".zip";
 const dist=resolve("dist");
@@ -31,12 +33,8 @@ async function artifact(name,bytes){
     await writeFile(path+".sha256",digest);
   }
 }
-const exe=await readFile("dist/desktop/Korvi.Manager.exe");
-assert.equal(exe.subarray(0,2).toString(),"MZ");
-await artifact(setup,exe);
 const kit=new Map();
 for(const [path,bytes] of entries)kit.set("extension/"+path,bytes);
-kit.set(setup,exe);
 for(const doc of ["README.txt","LIS-MOI.txt"])kit.set(doc,await readFile("docs/"+doc));
 const assets=JSON.parse(await readFile("desktop/obj/project.assets.json"));
 const cache=Object.keys(assets.packageFolders)[0];
@@ -50,5 +48,21 @@ for(const [pkg,license] of Object.entries(packages)){
   assert.ok(version,"Missing package version for "+pkg);
   kit.set("notices/"+pkg+"-"+version+".txt",await readFile(join(cache,pkg,version,license)));
 }
-kit.set("notices/dotnet.txt",await readFile(join(process.env.KORVI_SDK_HOME,"ThirdPartyNotices.txt")));
-await artifact(suite,zip(kit));
+const sdk=embed?process.argv[4]:process.env.KORVI_SDK_HOME;
+kit.set("notices/dotnet.txt",await readFile(join(sdk,"ThirdPartyNotices.txt")));
+const payload=zip(kit);
+if(embed){
+  const target=resolve(process.argv[3]);
+  await mkdir(dirname(target),{recursive:true});
+  const old=await readFile(target).catch(e=>{if(e.code!=="ENOENT")throw e});
+  if(!old?.equals(payload))await writeFile(target,payload);
+}else{
+  const exe=await readFile("dist/desktop/Korvi.Manager.exe");
+  assert.equal(exe.subarray(0,2).toString(),"MZ");
+  // Never ship a stale binary with a different embedded browser build.
+  execFileSync(resolve("dist/desktop/Korvi.Manager.exe"),["--verify-package",await sha256(payload)],
+    {windowsHide:true,timeout:30000});
+  await artifact(setup,exe);
+  kit.set(setup,exe);
+  await artifact(suite,zip(kit));
+}

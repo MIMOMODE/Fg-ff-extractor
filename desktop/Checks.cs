@@ -56,6 +56,7 @@ static partial class Checks
         var path=Path.Combine(root,"report.txt");
         try{
             Directory.CreateDirectory(root);
+            await CheckSetup(root);
             var fake=new Peer();
             var http=new HttpTransfers(()=>0,fake);
             string url="https://mirror.test/file.bin";

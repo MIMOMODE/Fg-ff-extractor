@@ -24,17 +24,23 @@ l’extension dans le navigateur.
 
 INSTALLATION
 
-1. Décompresse toute la suite dans un dossier permanent. Vérifie la
-   provenance de la suite avant de lancer le programme. La signature du
-   projet est séparée. Le fichier EXE ne porte pas de signature Authenticode.
-2. Lance Korvi-Manager-v1.0-setup.exe une fois pour ton compte
-   Windows. Tu peux ignorer cette étape si tu utilises seulement JDownloader.
-3. Désactive l’ancienne extension. Ouvre chrome://extensions ou
-   edge://extensions, active le mode développeur et clique sur « Charger
-   l’extension non empaquetée ». Choisis le sous-dossier extension.
-4. Actualise les onglets ouverts. Choisis le gestionnaire dans Réglages.
-   L’envoi démarre Korvi Manager automatiquement. Tu peux aussi l’ouvrir
-   depuis les réglages. Vérifie tes préférences de langues et de fichiers.
+1. Télécharge Korvi-Manager-v1.0-setup.exe. Quitte Korvi Manager depuis
+   la zone de notification s’il est ouvert. Vérifie la provenance du
+   fichier. Sa signature est séparée. L’EXE n’a pas de signature Authenticode.
+2. Clique sur « Install and open Chrome ». L’installation enregistre le
+   gestionnaire et l’extension pour ton compte Windows. Aucun ZIP à extraire.
+3. Clique sur « Copy path ». Dans chrome://extensions/, active le mode
+   développeur et clique sur « Charger l’extension non empaquetée ».
+   Colle le chemin puis clique sur « Sélectionner un dossier ». Laisse
+   l’extension à son emplacement permanent.
+   %LOCALAPPDATA%\Korvi\extension
+4. Si Korvi est déjà chargé depuis ce dossier, clique sur l’icône de
+   rechargement de sa fiche. Actualise les onglets ouverts. Dans Korvi,
+   choisis Réglages > Ouvrir Korvi Manager pour tester la connexion.
+
+Si Chrome est indisponible, ouvre chrome://extensions/ plus tard ou
+utilise edge://extensions/ dans Edge. Choisis le même dossier. Pour
+JDownloader seul, le ZIP de l’extension reste disponible.
 
 UTILISATION
 

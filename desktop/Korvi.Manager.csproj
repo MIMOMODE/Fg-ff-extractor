@@ -17,6 +17,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>mark.ico</ApplicationIcon>
+    <SetupPayload>$(MSBuildProjectDirectory)/obj/$(Configuration)/$(RuntimeIdentifier)/Korvi.Setup.zip</SetupPayload>
     <DebugType>embedded</DebugType>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -27,5 +28,9 @@
     <PackageReference Include="MonoTorrent" Version="3.0.2" />
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <Compile Include="../engine/*.cs;../native-messaging/*.cs" />
+    <EmbeddedResource Include="$(SetupPayload)" LogicalName="Korvi.Setup.zip" />
   </ItemGroup>
+  <Target Name="CreateSetupPayload" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)/.." Command="node scripts/suite.mjs --embed &quot;$(SetupPayload)&quot; &quot;$(NetCoreRoot).&quot;" />
+  </Target>
 </Project>

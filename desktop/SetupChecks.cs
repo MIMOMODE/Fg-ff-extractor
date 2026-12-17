@@ -1,0 +1,92 @@
+#if DEBUG
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace Korvi;
+
+static partial class Checks
+{
+    static async Task CheckSetup(string parent){
+        var root=Path.Combine(parent,"Korvi setup é & tests","Korvi");
+        var source=Path.Combine(parent,"Korvi-Manager-v1.0-setup (2).exe");
+        var folder=Path.Combine(root,"extension");
+        var manifest=Path.Combine(folder,"manifest.json");
+        var exe=Path.Combine(root,"bin","Korvi.Manager.exe");
+        var native=Path.Combine(root,"bin","native.json");
+        var saved=Path.Combine(root,"data","library.v2");
+        var marker=Path.Combine(folder,"user.txt");
+        File.WriteAllText(source,"manager fixture");
+        Expect(SetupPackage.IsInstaller(source) && SetupPackage.IsInstaller("Korvi-Manager-v1.0-setup.exe") &&
+            !SetupPackage.IsInstaller("Korvi.Manager.exe") && !SetupPackage.IsInstaller("other-setup.exe.txt"),"Installer detects duplicate download filenames");
+        int registrations=0;
+        SetupPackage.InstallInto(root,source,()=>registrations++);
+        Expect(registrations==1 && File.ReadAllText(exe)=="manager fixture","Single EXE installs the manager and registers the host");
+        using(var json=JsonDocument.Parse(File.ReadAllBytes(native))){
+            var bridge=json.RootElement;
+            Expect(bridge.GetProperty("path").GetString()==exe && bridge.GetProperty("name").GetString()==Bridge.Host &&
+                bridge.GetProperty("allowed_origins")[0].GetString()==Bridge.Origin,"Installed native manifest targets the installed manager and the pinned extension");
+        }
+        using(var catalog=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder,"release-files.json")))){
+            var files=catalog.RootElement.GetProperty("files").EnumerateObject().ToArray();
+            Expect(files.Length>20 && files.All(p=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(folder,p.Name))))
+                .Equals(p.Value.GetString(),StringComparison.OrdinalIgnoreCase)),"All installed extension files match the embedded catalog");
+        }
+        var html=File.ReadAllText(Path.Combine(root,ChromeSetup.Guide));
+        Expect(html.Contains("&amp;") && html.Contains("Load unpacked") && html.Contains(ChromeSetup.Address) &&
+            File.Exists(Path.Combine(root,"LIS-MOI.txt")) && File.Exists(Path.Combine(root,"notices","dotnet.txt")),"Setup includes escaped offline instructions, guides and notices");
+        string address="file:///C:/Korvi/Chrome%20setup.html#abc";
+        Expect(ChromeSetup.SameAddress("C:/Korvi/Chrome%20setup.html#abc",address) &&
+            ChromeSetup.SameAddress("file:///C:/Korvi/Chrome setup.html#abc",address) &&
+            !ChromeSetup.SameAddress("C:/Korvi/Chrome%20setup.html#def",address) &&
+            !ChromeSetup.SameAddress("https://example.org",address),"Chrome navigation requires the unique setup page URL");
+
+        Directory.CreateDirectory(Path.GetDirectoryName(saved)!);
+        File.WriteAllText(saved,"user settings and queue");
+        File.WriteAllText(marker,"custom");
+        string worker=Path.Combine(folder,"src","launch.js");
+        File.Delete(worker);
+        File.WriteAllText(Path.Combine(folder,"index.html"),"damaged");
+        SetupPackage.InstallInto(root,source,()=>registrations++);
+        Expect(File.Exists(worker) && File.ReadAllText(Path.Combine(folder,"index.html"))!="damaged" &&
+            File.ReadAllText(saved)=="user settings and queue" && File.ReadAllText(marker)=="custom",
+            "Repeat setup repairs files and preserves the library and unrelated files");
+        var before=File.GetLastWriteTimeUtc(worker);
+        SetupPackage.InstallInto(root,source,()=>registrations++);
+        Expect(File.GetLastWriteTimeUtc(worker)==before && registrations==3,"Identical installation refreshes registration without rewriting extension files");
+        File.WriteAllText(source,"replacement");
+        File.WriteAllText(worker,"original");
+        await Reject(()=>Task.Run(()=>SetupPackage.InstallInto(root,source,()=>throw new IOException("registration failed"))),
+            "Setup propagates host registration errors");
+        Expect(File.ReadAllText(exe)=="manager fixture" && File.ReadAllText(worker)=="original" &&
+            File.ReadAllText(saved)=="user settings and queue" && !Directory.EnumerateDirectories(root,".setup-*").Any(),
+            "Failed setup rolls back both products and removes staging");
+        using(var locked=new FileStream(exe,FileMode.Open,FileAccess.Read,FileShare.Read)){
+            await Reject(()=>Task.Run(()=>SetupPackage.InstallInto(root,source,()=>registrations++)),"Locked manager blocks upgrade");
+        }
+        Expect(File.ReadAllText(worker)=="original" && registrations==3,"Locked upgrade leaves extension untouched");
+        var current=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(manifest))!;
+        current["version"]="99.0";
+        File.WriteAllText(manifest,current.ToJsonString());
+        await Reject(()=>Task.Run(()=>SetupPackage.InstallInto(root,source,()=>registrations++)),"Setup does not downgrade a newer extension");
+
+        using var embedded=typeof(SetupPackage).Assembly.GetManifestResourceStream("Korvi.Setup.zip")!;
+        var payload=SetupPackage.Read(embedded);
+        async Task Refuse(string name,byte[] value,string reason){
+            using var stream=new MemoryStream();
+            using(var archive=new ZipArchive(stream,ZipArchiveMode.Create,true)){
+                foreach(var (key,data) in payload.Where(kv=>kv.Key!=name).Append(new KeyValuePair<string,byte[]>(name,value))){
+                    using var output=archive.CreateEntry(key).Open();output.Write(data);
+                }
+            }
+            stream.Position=0;
+            await Reject(()=>Task.Run(()=>SetupPackage.Read(stream)),reason);
+        }
+        await Refuse("extension/../other",[],"No traversal from embedded ZIP");
+        await Refuse("extension/src/launch.js",Encoding.UTF8.GetBytes("edited"),"No mismatched extension script");
+        await Refuse("extension/unlisted.js",[],"No unlisted extension file");
+        await Refuse("data/library.v2",[],"Package cannot target the library");
+    }
+}
+#endif

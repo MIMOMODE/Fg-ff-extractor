@@ -2,26 +2,24 @@
 
 Send a page from Chrome or Edge, choose the parts you need and follow each transfer in the new Windows dashboard. You can keep using JDownloader 2 as your download manager.
 
-**[Download the Windows x64 suite](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Suite-v1.0.zip)** · [Illustrated setup and sample download](https://github.com/MIMOMODE/korvi/blob/v1.0/README.md) · [Français](https://github.com/MIMOMODE/korvi/blob/v1.0/docs/LIS-MOI.txt) · [العربية](https://github.com/MIMOMODE/korvi/blob/v1.0/docs/README.txt)
+**[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe)** · [Illustrated setup and sample download](https://github.com/MIMOMODE/korvi/blob/v1.0/README.md) · [Français](https://github.com/MIMOMODE/korvi/blob/v1.0/docs/LIS-MOI.txt) · [العربية](https://github.com/MIMOMODE/korvi/blob/v1.0/docs/README.txt)
 
 ![Korvi Manager with sample transfers, queue controls and a speed graph](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.0/docs/manager.png)
 
-### Choose a file
+### Install from one EXE
 
-| Download | Use it for |
-| --- | --- |
-| [Korvi-Suite-v1.0.zip](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Suite-v1.0.zip) | **First install or upgrade.** Includes the extension, Windows setup, quick guides and third-party notices. |
-| [Korvi-v1.0.zip](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-v1.0.zip) | Extension only, including for JDownloader users. Select the extracted folder containing `manifest.json`. |
-| [Korvi-Manager-v1.0-setup.exe](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe) | Windows x64 manager only, for a PC that already has the matching extension. |
+The installer includes Korvi Manager, the browser extension and the quick guides. No separate ZIP, .NET installation or administrator account is required. [Verify your download](https://github.com/MIMOMODE/korvi/blob/v1.0/docs/GUIDE.md#verify-a-download) using the matching detached signature and checksum. The EXE has no Authenticode signature.
 
-Each file has a detached project signature (`.sig`) and checksum (`.sha256`). [Verify your download](https://github.com/MIMOMODE/korvi/blob/v1.0/docs/GUIDE.md#verify-a-download) before opening it. The Windows executable has no Authenticode signature.
+1. Exit any running Korvi Manager from the system tray. Run **Korvi-Manager-v1.0-setup.exe** and click **Install and open Chrome**.
+2. Click **Copy path** in setup. In Chrome, turn on **Developer mode**, then choose **Load unpacked**.
+3. Paste the path in the folder picker and click **Select Folder**. Keep `%LOCALAPPDATA%\Korvi\extension` in place.
+4. In Korvi, choose **Settings → Open Korvi Manager**. The manager starts automatically when you send a download.
 
-### Install or upgrade
+![Korvi’s setup window with Chrome instructions](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.0/docs/setup-chrome.png)
 
-1. Exit an older manager from the tray. Extract the suite to a permanent folder and run the included setup as your Windows user.
-2. Disable any old extension. Open `chrome://extensions` or `edge://extensions` and turn on **Developer mode**.
-3. Choose **Load unpacked** and select the suite’s **extension** folder. Refresh open tabs.
-4. In the popup, choose **Settings → Open Korvi Manager**. Recheck your language and automation choices. Install the pair manually the first time. The extension checks for signed updates in Settings.
+If the page doesn’t open, enter `chrome://extensions/` in Chrome or `edge://extensions/` in Edge. If Korvi is already loaded from the permanent folder, click **Reload** on its card.
+
+**Other downloads** are optional. The [extension-only ZIP](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-v1.0.zip) supports JDownloader users and the signed updater. The suite ZIP remains available for users who need the files unpacked separately.
 
 ### What changed
 

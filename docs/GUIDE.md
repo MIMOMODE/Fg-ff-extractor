@@ -19,29 +19,45 @@ Use the popup for page extraction and the Windows app for downloads. For JDownlo
 
 ## Verify a download
 
-On the [1.0 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.0), pick the suite, extension or installer. Download its matching `.sha256` and `.sig` files to the same folder. Keep the original filenames.
+On the [1.0 release page](https://github.com/MIMOMODE/korvi/releases/tag/v1.0), choose the Windows installer. Download its matching `.sha256` and `.sig` files to the same folder. Keep the original filenames.
 
-For a quick integrity check, open PowerShell in the download folder and compare the full SHA-256 value with the one in the checksum file. The suite example uses these commands.
+For a quick integrity check, open PowerShell in the download folder and compare the full SHA-256 value with the one in the checksum file. The installer example uses these commands.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Suite-v1.0.zip"
-Get-Content -LiteralPath ".\Korvi-Suite-v1.0.zip.sha256"
+Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager-v1.0-setup.exe"
+Get-Content -LiteralPath ".\Korvi-Manager-v1.0-setup.exe.sha256"
 ```
 
 To verify the publisher’s project signature as well, use Node.js 22.15+ and a trusted copy of the source with the project public key. From that checkout, point the command to your downloaded ZIP or EXE. This check reads the file without running it.
 
 ```powershell
-npm run verify:download -- "$HOME\Downloads\Korvi-Suite-v1.0.zip"
+npm run verify:download -- "$HOME\Downloads\Korvi-Manager-v1.0-setup.exe"
 ```
 
 Look for **Verified project signature and SHA-256**. If either check fails, stop and check the filename, version and source of all three files. The project signature covers the release file. It does not cover content retrieved from third-party hosts.
 
 ## Install the Windows suite
 
-1. Extract `Korvi-Suite-v1.0.zip` to a permanent folder. Use a trusted copy and verify its signature before running the installer. The project supplies detached signatures. Windows may show an unknown publisher because the EXE lacks Authenticode signing.
-2. On Windows x64, run `Korvi-Manager-v1.0-setup.exe` once and confirm the per-user install. This copies the self-contained manager to `%LOCALAPPDATA%\Korvi\bin` and registers a native messaging host under HKCU for Chrome, Edge and Chromium. No .NET installation or administrator access is needed. Skip this step for JDownloader.
-3. Open `chrome://extensions` or `edge://extensions`, enable Developer mode and choose **Load unpacked**. Select the **extension** subfolder. Developers can instead load this repository's root after `npm run build`. Disable old copies first, refresh existing game tabs, and check settings. The new fixed ID is `dnibkfmeiinplijgbpdinhdippkhefli`. A previous unpacked build may have a different ID and separate storage.
-4. Select **Settings → Download manager**. Use **Open Korvi Manager** to check the connection. Sending files starts the installed app automatically. With Korvi Manager, **Auto-start torrents** is on by default for new DODI and Online-Fix articles. Peer transfers expose your IP address and can upload data. **Auto-start selected files** controls complete archive batches separately. A Chrome extension alone cannot install the Windows executable.
+1. [Download the Windows x64 installer](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe) and [verify it](#verify-a-download). If Korvi Manager is already running, exit it from the tray first. Windows may show an unknown publisher because the EXE lacks Authenticode signing.
+2. Run **Korvi-Manager-v1.0-setup.exe** and choose **Install and open Chrome**. The EXE includes the runtime, browser files, guides and third-party notices. Setup registers the native messaging host for this Windows account in Chrome, Edge and Chromium.
+3. Click **Copy path** in the setup window. On the Extensions page, turn on **Developer mode** and click **Load unpacked**. Paste the folder path in the picker and select **Select Folder**. Chrome requires this one-time step.
+
+![Chrome setup guide showing Copy path and the extension folder](setup-chrome.png)
+
+4. Keep the extension folder in place. You can remove the downloaded setup EXE. Pin Korvi to the toolbar and refresh open game tabs.
+5. Choose **Settings → Download manager → Korvi Manager**, then **Open Korvi Manager**. Future transfers start the app automatically.
+
+| What you need | Where to find it |
+| --- | --- |
+| Extension folder to load or update | `%LOCALAPPDATA%\Korvi\extension` |
+| Manager and native host | `%LOCALAPPDATA%\Korvi\bin\Korvi.Manager.exe` |
+| Offline Chrome instructions | `%LOCALAPPDATA%\Korvi\Chrome setup.html` |
+| Quick guides | `README.txt` and `LIS-MOI.txt` in `%LOCALAPPDATA%\Korvi` |
+| Browser extension ID | `dnibkfmeiinplijgbpdinhdippkhefli` |
+
+If Chrome doesn’t open automatically, type `chrome://extensions/` in its address bar. For Edge use `edge://extensions/`. If the folder is already loaded in your profile, click **Reload** on the Korvi card. Disable any older copy loaded from a different folder. A different extension ID may have separate settings.
+
+With Korvi Manager, **Auto-start torrents** defaults to on for eligible DODI and Online-Fix articles. Peers can see your IP address and receive data. **Auto-start selected files** controls complete archive batches separately.
 
 ## Performance and window behavior
 
@@ -209,7 +225,7 @@ npm run build
 npm run check
 ```
 
-For the Windows app use the .NET 10 SDK, NuGet and PowerShell 7. Run `dotnet restore desktop/Korvi.Manager.csproj --locked-mode` and `npm run desktop:test`. Build the complete unsigned kit with `pwsh -NoProfile -File scripts/suite.ps1 -Unsigned`. Maintainers can run `npm run suite` to build and verify the signed kit.
+The Windows build generates the embedded extension with Node.js 22.15+. Use the .NET 10 SDK, NuGet and PowerShell 7. Run `dotnet restore desktop/Korvi.Manager.csproj --locked-mode` and `npm run desktop:test`. Build the complete unsigned kit with `pwsh -NoProfile -File scripts/suite.ps1 -Unsigned`. Maintainers can run `npm run suite` to build and verify the signed kit.
 
 Use `npm run sign` with PowerShell 7 and the maintainer’s Windows signing profile to build and sign a release. Run `npm run verify` to check it. Never commit or distribute signing secrets.
 

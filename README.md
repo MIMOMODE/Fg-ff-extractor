@@ -2,7 +2,7 @@
 
 **Queue pages in Chrome or Edge. Manage the downloads on Windows.** Korvi finds file links, groups the parts by title and sends your selection to Korvi Manager or JDownloader 2. The extension supports English, French and Arabic.
 
-**[Download the Windows x64 suite](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Suite-v1.0.zip)** · [All files and signatures](https://github.com/MIMOMODE/korvi/releases/tag/v1.0) · [User guide](docs/GUIDE.md) · [Français](docs/LIS-MOI.txt) · [العربية](docs/README.txt)
+**[Download the Windows installer · x64](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe)** · [All files and signatures](https://github.com/MIMOMODE/korvi/releases/tag/v1.0) · [User guide](docs/GUIDE.md) · [Français](docs/LIS-MOI.txt) · [العربية](docs/README.txt)
 
 ![Korvi Manager showing two active transfers, the speed graph, ETA and three download modes](docs/manager.png)
 
@@ -13,14 +13,20 @@
 >
 > Korvi includes no game files. If Windows blocks a download, check **Windows Security → Protection history**.
 
-## Install the Windows suite
+## Install Korvi on Windows
 
-1. Download **Korvi-Suite-v1.0.zip** above. [Verify the release](docs/GUIDE.md#verify-a-download), then extract the entire ZIP to a folder you will keep. The GitHub source archives are for developers.
-2. If upgrading, exit Korvi Manager from the system tray and disable the previous extension. Run **Korvi-Manager-v1.0-setup.exe** once for your Windows account. The app includes its runtime. Skip setup if you only use JDownloader.
-3. Open `chrome://extensions` or `edge://extensions`, enable **Developer mode** and click **Load unpacked**. Select the extracted **extension** subfolder containing `manifest.json`. Keep that folder in place.
-4. Pin **Korvi** to the toolbar and refresh any open game pages. In the popup, choose **Settings → Download manager → Korvi Manager**. Click **Open Korvi Manager**. The dashboard should open. Future transfers launch the installed manager automatically.
+**[Download Korvi for Windows x64](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-Manager-v1.0-setup.exe)**. This single EXE includes Korvi Manager and the Chrome extension. You can delete the installer after setup.
 
-**Upgrading from the previous app?** Install Korvi Manager and load the new extension together. Korvi uses a new native host and its own Windows library. Existing downloads and earlier settings stay in their original locations. Set your preferred download folder in Korvi Manager before adding files.
+1. Exit any running Korvi Manager from the tray. [Verify the installer](docs/GUIDE.md#verify-a-download), run it and choose **Install and open Chrome**.
+2. In the setup window, click **Copy path**. In Chrome, turn on **Developer mode** and click **Load unpacked**.
+3. Paste the copied path into the folder picker and click **Select Folder**. Keep `%LOCALAPPDATA%\Korvi\extension` in place. If Chrome didn’t open the page, enter `chrome://extensions/` in its address bar.
+4. Pin Korvi to the toolbar and refresh open tabs. Choose **Settings → Open Korvi Manager** in the extension to test the connection. Sending a transfer starts the installed manager automatically.
+
+| Run the installer | Load the permanent folder in Chrome |
+| --- | --- |
+| ![Install Korvi Manager and save the extension](docs/setup.png) | ![Korvi setup showing Copy path and the steps for Chrome](docs/setup-chrome.png) |
+
+**Already installed?** If Korvi is loaded from this folder, click **Reload** on its card. If you loaded a previous copy from another folder, disable that copy before loading this one. The installer keeps your Korvi Manager settings and downloads.
 
 **Using JDownloader 2?** Select **JDownloader** under **Download manager** and open JDownloader on the same PC. The [extension ZIP](https://github.com/MIMOMODE/korvi/releases/download/v1.0/Korvi-v1.0.zip) also works on its own. Extract it and load the directory containing `manifest.json`. For live progress, [connect MyJDownloader](docs/GUIDE.md#live-jdownloader-progress).
 
@@ -73,7 +79,7 @@ Open **Queue**, paste one page per line and choose **Add to queue**. Up to 40 pa
 
 | What you see | What to check |
 | --- | --- |
-| The popup cannot find the running manager | Run the suite’s setup once for the same Windows account. Starting a development EXE alone leaves the browser integration unregistered. Reload the extension and try **Open Korvi Manager**. |
+| The popup cannot find the running manager | Run the installer once for the same Windows account. Starting a development EXE alone leaves the browser integration unregistered. Reload the extension and try **Open Korvi Manager**. |
 | A host asks for verification | Complete the check on the host if you trust it, then choose **Retry**. A deleted file needs a matching mirror. |
 | JDownloader accepted a package but shows no progress | Check **LinkGrabber** and **Downloads**. Local acceptance only confirms receipt. Connect MyJDownloader to track actual transfers. |
 | A completed archive has no extracted folder | Check **Attention**, free space, the extraction settings and Gaming mode. If a file is missing, check **Windows Security → Protection history**. |

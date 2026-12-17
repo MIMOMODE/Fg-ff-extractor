@@ -22,6 +22,43 @@ sealed partial class Window
                 bitmap.Save(Path.Combine(path,name+".png"),ImageFormat.Png);
             }
             void Require(bool ok,string what){if(!ok)throw new Exception(what);}
+            using(var setup=new SetupWindow(@"C:\Users\Alex\AppData\Local\Korvi",()=>{},_=>Task.FromResult(true)){
+                StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)})
+            using(var ready=new System.Windows.Forms.Timer{Interval=50}){
+                setup.Shown+=(_,_)=>setup.BeginInvoke(()=>{
+                    Capture(setup,"install");
+                    setup.Controls.OfType<ActionButton>().Single(b=>b.Text=="Install and open Chrome").PerformClick();
+                    ready.Start();
+                });
+                ready.Tick+=(_,_)=>{
+                    if(!setup.Installed)return;
+                    ready.Stop();
+                    Require(setup.Controls.OfType<TextBox>().Single().Text==@"C:\Users\Alex\AppData\Local\Korvi\extension","Installer shows exact permanent folder");
+                    Require(setup.Controls.OfType<ActionButton>().Any(b=>b.Visible && b.Text=="Copy path"),"Copy path control");
+                    Capture(setup,"chrome");
+                    setup.Close();
+                };
+                setup.ShowDialog();
+                Require(setup.Installed,"Installer completed");
+            }
+            using(var fallback=new SetupWindow(@"C:\Users\Alex\AppData\Local\Korvi",()=>{},_=>Task.FromResult(false)){
+                StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)})
+            using(var ready=new System.Windows.Forms.Timer{Interval=60}){
+                fallback.Shown+=(_,_)=>fallback.BeginInvoke(()=>{
+                    fallback.Controls.OfType<ActionButton>().Single(b=>b.Text=="Install and open Chrome").PerformClick();
+                    ready.Start();
+                });
+                ready.Tick+=(_,_)=>{
+                    if(!fallback.Installed)return;
+                    ready.Stop();
+                    Require(fallback.Controls.OfType<Label>().Any(l=>l.Visible && l.Text.Contains(ChromeSetup.Address)),
+                        "Manual instructions remain available without Chrome");
+                    Require(fallback.Controls.OfType<ActionButton>().Any(b=>b.Visible && b.Enabled && b.Text=="Open Chrome"),
+                        "Chrome launch can be retried");
+                    fallback.Close();
+                };
+                fallback.ShowDialog();
+            }
             Require(!view.timer.Enabled,"No timer when idle");
             Capture(view,"empty");
             m.Add(Guid.NewGuid().ToString(),"Distant Shores · Deluxe Edition",
@@ -141,7 +178,7 @@ sealed partial class Window
             view.Reveal();
             m.Configure(m.Settings with{OnClose=CloseAction.Exit});
             view.Close();Require(view.IsDisposed,"Exit action");
-            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS window layouts, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
+            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS setup screens, Chrome fallback, window layouts, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
             return 0;
         }catch(Exception ex){File.WriteAllText(Path.Combine(path,"visual.txt"),ex.ToString());return 1;}
     }

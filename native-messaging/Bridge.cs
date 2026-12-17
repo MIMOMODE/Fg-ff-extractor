@@ -13,8 +13,9 @@ static class Bridge
     public const string Host="com.mimomode.korvi";
     public const string Origin="chrome-extension://dnibkfmeiinplijgbpdinhdippkhefli/";
     public static readonly string Pipe="Korvi.v2."+WindowsIdentity.GetCurrent().User!.Value;
-    static readonly string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Korvi","bin");
-    static string Installed=>Path.Combine(Home,"Korvi.Manager.exe");
+    internal static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Korvi");
+    static readonly string Home=Path.Combine(Root,"bin");
+    internal static string Installed=>Path.Combine(Home,"Korvi.Manager.exe");
     public static bool IsInstalled=>StringComparer.OrdinalIgnoreCase.Equals(Environment.ProcessPath,Installed);
 
     static readonly string[] Registrations=[@"Software\Google\Chrome",@"Software\Microsoft\Edge",@"Software\Chromium"];
@@ -29,18 +30,25 @@ static class Bridge
         }
         if(AutoLaunch) AutoLaunch=false;
     }
-    public static void Install(){
-        Guard.SafeDirectory(Home);
-        if(!IsInstalled) File.Copy(Environment.ProcessPath!,Installed,true);
-        var manifest=Manifest;
-        File.WriteAllText(manifest,JsonSerializer.Serialize(new {
-            name=Host,description="Korvi Manager",path=Installed,type="stdio",allowed_origins=new[]{Origin}
-        }));
-        foreach(string key in Registrations){
-            using var reg=Registry.CurrentUser.CreateSubKey(key+@"\NativeMessagingHosts\"+Host);
-            reg.SetValue("",manifest);
+    internal static byte[] HostFile(string executable)=>JsonSerializer.SerializeToUtf8Bytes(new {
+        name=Host,description="Korvi Manager",path=executable,type="stdio",allowed_origins=new[]{Origin}
+    });
+    internal static void Register(){
+        var previous=new Dictionary<string,string?>();
+        try {
+            foreach(string browser in Registrations){
+                string path=browser+@"\NativeMessagingHosts\"+Host;
+                using var key=Registry.CurrentUser.CreateSubKey(path);
+                previous[path]=key.GetValue("") as string;
+                key.SetValue("",Manifest);
+            }
+        }catch{
+            foreach(var (path,old) in previous){
+                using var key=Registry.CurrentUser.OpenSubKey(path,true);
+                if(old==null) key?.DeleteValue("",false); else key?.SetValue("",old);
+            }
+            throw;
         }
-        Process.Start(new ProcessStartInfo(Installed){UseShellExecute=true});
     }
     const string Run=@"Software\Microsoft\Windows\CurrentVersion\Run";
     public static bool AutoLaunch {

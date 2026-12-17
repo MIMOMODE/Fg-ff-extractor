@@ -7,7 +7,9 @@ The release build was tested on Windows x64 with Node.js 24.20.0 and .NET SDK 10
 | Check | Result |
 | --- | --- |
 | Extension inventory and automated tests | 145 passed, none skipped |
-| Desktop engine | 239 assertions passed |
+| Desktop engine and installer | 256 assertions passed |
+| One-file setup | Checked the extracted file inventory, native host manifest, repeat installation, locked files, rollback, newer extensions and preservation of existing data in an isolated installation directory |
+| Chrome setup | Checked the guided screens and missing-browser fallback. Tested opening the Extensions page in a temporary Chrome profile. Developer mode and folder selection are manual. |
 | Desktop window | Layout, stable progress updates, search, filters, extraction settings, modes, deletion, close preference, tray and exit passed |
 | Packaged extension in Chromium | Verified the extension ID, version, default automation switches, extraction of four simulated parts, queue input and English, French and Arabic layouts in a temporary profile |
 | Windows download engine | The W3C sample PDF completed with its expected SHA-256 and size of 13,264 bytes in an isolated library |

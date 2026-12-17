@@ -10,7 +10,7 @@ npm run check
 pwsh -NoProfile -File scripts/suite.ps1 -Unsigned
 ```
 
-The suite command restores locked dependencies, runs the extension and desktop tests, publishes Korvi Manager as a self-contained EXE and packages the suite with guides and license notices. Use a clean output directory for unsigned builds. Only distribute verified release files.
+The suite command restores locked dependencies, runs the extension and desktop tests and publishes a self-contained installer. The desktop build regenerates the embedded extension, guides and notices from the same inputs as the standalone ZIP. The packaging step checks the published EXE’s embedded SHA-256 against those inputs before signing. Use a clean output directory for unsigned builds. Only distribute verified release files.
 
 The extension’s numeric `version` and `version_name` must match the public version, currently `1.0`. Set the manager’s `InformationalVersion` to the same value. Node and .NET use `1.0.0` for package metadata. Use the exact public version prefixed with `v` for the release tag.
 
@@ -23,8 +23,8 @@ Run `npm run suite` in the maintainer’s signing profile. This produces three p
 | File | Purpose |
 | --- | --- |
 | `Korvi-v1.0.zip` | Deterministic extension archive with `manifest.json` at its root |
-| `Korvi-Manager-v1.0-setup.exe` | Windows x64 installer and native messaging host |
-| `Korvi-Suite-v1.0.zip` | Installer, extension folder, English, Arabic and French guides, and notices |
+| `Korvi-Manager-v1.0-setup.exe` | Recommended single download with the manager, native host, extension, guides and notices |
+| `Korvi-Suite-v1.0.zip` | Optional compatibility archive for existing ZIP links |
 
 Signatures use ECDSA P-256, SHA-256 and the 64-byte IEEE P1363 format. The build checks exact bytes, SHA-256, signatures and rejection of modified bytes. Use `npm run sign` and `npm run verify` for the extension alone. See [Verify a download](GUIDE.md#verify-a-download) for independent verification.
 
@@ -35,4 +35,4 @@ Signatures use ECDSA P-256, SHA-256 and the 64-byte IEEE P1363 format. The build
 3. Compare filenames, byte counts and GitHub SHA-256 digests with the local artifacts. Publish the verified stable release and check the public tag and download links.
 4. Check the extension’s update feed. It accepts only newer stable releases with the exact archive name, digest and project signature. Users install Windows updates separately after exiting the tray app.
 
-Use a new version for subsequent public builds so users can distinguish signed files.
+For subsequent releases keep the displayed version, download names, tagged sources and release documentation in sync.

@@ -22,17 +22,22 @@ manager from the tray before upgrading, then reload the browser extension.
 
 GET STARTED
 
-1. Extract the entire suite to a permanent folder. Verify the source of
-   the bundle before running anything. The suite has a detached project
-   signature. The Windows executable has no Authenticode signature.
-2. Run Korvi-Manager-v1.0-setup.exe once for this Windows user.
-   Skip this step if you only use JDownloader.
-3. Disable any old copy. Open chrome://extensions or edge://extensions,
-   enable Developer mode and choose Load unpacked. Select the extension
-   folder inside the extracted suite. Refresh existing game pages.
-4. In Settings choose Korvi Manager or JDownloader. Click Open Korvi
-   Manager to check the connection. Sending launches it automatically.
-   Auto-start selected files is optional and excludes incomplete jobs.
+1. Download Korvi-Manager-v1.0-setup.exe. Exit any running Korvi Manager
+   from its tray menu. Verify the source before running setup. The EXE
+   has a detached project signature and no Authenticode signature.
+2. Choose Install and open Chrome. The installer saves both Korvi Manager
+   and the extension for your Windows account. No ZIP is required.
+3. Select Copy path in setup. At chrome://extensions/ enable Developer
+   mode and click Load unpacked. Paste the path into the folder picker
+   and click Select Folder. Keep the folder in place.
+   %LOCALAPPDATA%\Korvi\extension
+4. If you already loaded this folder, click Reload on the Korvi card.
+   Refresh open pages. In Korvi, select Settings > Open Korvi Manager
+   to check the connection. Sending files starts the manager on demand.
+
+If Chrome is unavailable, open chrome://extensions/ later or use
+edge://extensions/ in Edge. Choose the same folder. For JDownloader
+alone you can still use the separate extension ZIP.
 
 Paste one article in Extract, click the button on a supported game page
 or enter up to 40 articles in Queue, one per line. Check your language
@@ -135,11 +140,14 @@ Remove the extension in your browser. This preserves files and settings.
 يخفض وضع اللعب الأولوية ويحدّ السرعة ويؤجل فك الضغط. يمكنك تعديل
 الحد وتغيير سلوك إغلاق النافذة من الإعدادات. لكل لعبة جديدة مجلد باسمها.
 
-فك ضغط الحزمة في مجلد دائم وتحقق من مصدرها قبل التشغيل. ثبّت تطبيق
-ويندوز مرة واحدة بفتح الملف الذي ينتهي اسمه بـ ‎-setup.exe‎. يمكنك تجاوز
-هذه الخطوة إذا كنت تستخدم JDownloader وحده. أوقف الإضافة القديمة ثم
-افتح chrome://extensions أو edge://extensions وفعّل وضع المطوّر. اختر
-تحميل إضافة غير مضغوطة وحدد مجلد extension. حدّث صفحات الألعاب المفتوحة.
+حمّل Korvi-Manager-v1.0-setup.exe فقط. أغلق المدير من منطقة الإعلام
+إن كان يعمل. اختر Install and open Chrome لتثبيت المدير وحفظ ملفات
+الإضافة في مجلد دائم. اضغط Copy path لنسخ المسار.
+افتح chrome://extensions/ وفعّل وضع المطوّر واختر تحميل إضافة غير
+مضغوطة. الصق المسار في نافذة اختيار المجلد وأكّد الاختيار.
+%LOCALAPPDATA%\Korvi\extension
+احتفظ بالمجلد في مكانه. إذا سبق تحميل الإضافة من المجلد نفسه، اضغط
+على إعادة التحميل. في Edge استخدم edge://extensions/ مع المجلد نفسه.
 
 اختر مدير التنزيل من الإعدادات. عند إرسال الملفات يبدأ تطبيق ويندوز
 تلقائيًا. اختر لغات اللعبة والملفات الاختيارية. يمكنك تفعيل الإرسال
