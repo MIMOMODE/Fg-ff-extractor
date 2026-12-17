@@ -72,8 +72,30 @@ static partial class Checks
         Expect(Directory.Exists(operaPath) && File.Exists(Path.Combine(operaPath,"manifest.json")) &&
             File.ReadAllBytes(fx).AsSpan().SequenceEqual(prev),"Opera and Firefox have separate folders");
         var operaHelp=File.ReadAllText(Path.Combine(ffRoot,SetupBrowser.Opera.Guide()));
-        Expect(operaHelp.Contains("opera://extensions/") && operaHelp.Contains("Load unpacked") &&
-            !operaHelp.Contains("chrome://"),"Opera opens its own instructions");
+        Expect(operaHelp.Contains("Ctrl+Shift+E") && operaHelp.Contains("opera://extensions/") &&
+            operaHelp.Contains("Load unpacked") && !operaHelp.Contains("chrome://"),"Opera guide uses the Extensions shortcut and fallback address");
+        string operaExe=Path.Combine(parent,"Opera GX","opera.exe");
+        var launches=new List<System.Diagnostics.ProcessStartInfo>();
+        var startOpera=BrowserSetup.Launch(SetupBrowser.Opera,root,operaExe,default,info=>{
+            launches.Add(info);return true;
+        });
+        Expect(startOpera.IsCompletedSuccessfully && await startOpera && launches.Count==1,
+            "Opera cold start finishes without waiting on the browser UI");
+        var info=launches.Single();
+        var guideUrl=new Uri(info.ArgumentList.Last());
+        Expect(info.FileName==operaExe && !info.UseShellExecute && info.ArgumentList.Count==2 &&
+            info.ArgumentList[0]=="--new-window" && guideUrl.IsFile && guideUrl.Fragment.Length==0 &&
+            guideUrl.LocalPath==Path.Combine(root,"Opera setup.html"),"Pass the encoded local guide as one argument to Opera GX");
+        Expect(!await BrowserSetup.Launch(SetupBrowser.Opera,root,operaExe,default,_=>false),
+            "Missing Opera process leaves manual instructions available");
+        await Reject(()=>BrowserSetup.Launch(SetupBrowser.Opera,root,operaExe,new CancellationToken(true),
+            info=>{launches.Add(info);return true;}),"Cancelled setup prevents opening Opera");
+        Expect(launches.Count==1,"Cancelled launch created no additional browser window");
+        const string recovery="Reopen the installer.";
+        Expect(Program.ErrorText(new Exception(" \t"),recovery).Contains(recovery) &&
+            Program.ErrorText(new Exception("\0"),recovery).Contains("0x") &&
+            Program.ErrorText(new IOException("Check the folder"),recovery)=="Check the folder",
+            "Empty errors have a readable fallback and a diagnostic code");
         Expect(Bridge.Registrations(SetupBrowser.Opera).SequenceEqual([@"Software\Google\Chrome"]) &&
             Bridge.Registrations(SetupBrowser.Firefox).SequenceEqual([@"Software\Mozilla"]),"Browser-specific native registration");
         SetupPackage.InstallInto(ffRoot,source,()=>{},SetupBrowser.Firefox);

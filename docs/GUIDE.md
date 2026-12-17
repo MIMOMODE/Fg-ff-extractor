@@ -67,7 +67,7 @@ Setup installs the manager for your Windows account and registers its native mes
 | Chrome and Opera ID | `dnibkfmeiinplijgbpdinhdippkhefli` |
 | Firefox ID | `korvi@mimomode.github.io` |
 
-**Opera and Opera GX.** If Opera opens the local guide, use [Opera’s Extensions shortcut](https://help.opera.com/en/extensions/basics/) **Ctrl+Shift+E**. The setup window shows the folder to load.
+**Opera and Opera GX.** Setup opens a local guide in Opera, even when the browser was closed. Press [**Ctrl+Shift+E**](https://help.opera.com/en/extensions/basics/) to reach Extensions. If Opera does not open, start it yourself or click **Open Opera** again. The files are already installed. Use **Copy path** to select the extension folder.
 
 **Firefox 140 or later.** The bundled add-on is unsigned. [Mozilla’s temporary loader](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) removes it on restart. Repeat the Firefox step with the same manifest. The manager and the files on disk remain installed.
 

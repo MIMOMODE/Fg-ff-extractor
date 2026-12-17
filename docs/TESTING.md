@@ -7,10 +7,10 @@ The release build was tested on Windows x64 with Node.js 24.20.0 and .NET SDK 10
 | Check | Result |
 | --- | --- |
 | Extension inventory and automated tests | 148 passed, none skipped |
-| Desktop engine and installer | 266 assertions passed |
+| Desktop engine and installer | 272 assertions passed |
 | One-file setup | Checked the extracted file inventory, native host manifest, repeat installation, locked files, rollback, newer extensions and preservation of existing data in an isolated installation directory |
 | Browser selector | Checked all three choices, pinned browser identities, the copied path, browser-specific native host manifests, switching between browsers and missing-browser instructions. File tests use a test registration callback. |
-| Browser launch | Tested Chrome, Opera GX and Firefox in separate test profiles. The local guide provides the manual address when the browser does not allow automatic navigation. In Opera GX, use Ctrl+Shift+E. |
+| Browser launch | Tested Chrome, Opera GX and Firefox in separate test profiles. With Opera GX closed, setup opened the local guide and displayed the extension path. Clicking **Open Opera** again while the browser was running also opened the guide. A simulated launch exception with no message left **Copy path** and **Open Opera** available. Retrying did not repeat the installation. |
 | Firefox | The Firefox 162 test runtime loaded the temporary add-on, registered its content script and displayed the popup in English and Arabic. The test copy used a helper to open the popup. Firefox removes temporary add-ons at restart. |
 | Desktop window | Layout, stable progress updates, search, filters, extraction settings, modes, deletion, close preference, tray and exit passed |
 | Packaged extension in Chromium | Verified the extension ID, version, default automation switches, extraction of four simulated parts, queue input and English, French and Arabic layouts in a temporary profile |

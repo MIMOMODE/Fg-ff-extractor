@@ -71,6 +71,37 @@ sealed partial class Window
                 };
                 fallback.ShowDialog();
             }
+            int installs=0,launches=0;
+            using(var opera=new SetupWindow(@"C:\Users\Alex\AppData\Local\Korvi",_=>installs++,async (target,ct)=>{
+                await Task.Yield();
+                if(++launches==1)throw new InvalidCastException("");
+                return true;
+            }){StartPosition=FormStartPosition.Manual,Location=new(-5000,-5000)})
+            using(var ready=new System.Windows.Forms.Timer{Interval=50}){
+                opera.Shown+=(_,_)=>opera.BeginInvoke(()=>{
+                    opera.Controls.OfType<ComboBox>().Single().SelectedItem=SetupBrowser.Opera;
+                    opera.Controls.OfType<ActionButton>().Single(b=>b.Text=="Install and open Opera").PerformClick();
+                    ready.Start();
+                });
+                ready.Tick+=(_,_)=>{
+                    if(!opera.Installed || launches==0)return;
+                    var retry=opera.Controls.OfType<ActionButton>().Single(b=>b.Text=="Open Opera");
+                    if(!retry.Enabled)return;
+                    var status=opera.Controls.OfType<Label>().Single(l=>l.Visible && l.Text.Contains("opera://extensions/"));
+                    Require(installs==1 && !opera.TopMost,"Opera launch must not reinstall or steal focus");
+                    if(launches==1){
+                        Require(status.Text.Contains("Korvi is installed.") &&
+                            opera.Controls.OfType<ActionButton>().Any(b=>b.Visible && b.Enabled && b.Text=="Copy path"),
+                            "Opera startup failure preserves usable copy and retry controls");
+                        retry.PerformClick();
+                        return;
+                    }
+                    Require(launches==2 && status.Text.Contains("Ctrl+Shift+E"),"Opera retry continues from the installed state");
+                    ready.Stop();
+                    opera.Close();
+                };
+                opera.ShowDialog();
+            }
             Require(!view.timer.Enabled,"No timer when idle");
             Capture(view,"empty");
             m.Add(Guid.NewGuid().ToString(),"Distant Shores · Deluxe Edition",
@@ -190,7 +221,7 @@ sealed partial class Window
             view.Reveal();
             m.Configure(m.Settings with{OnClose=CloseAction.Exit});
             view.Close();Require(view.IsDisposed,"Exit action");
-            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS Chrome, Opera and Firefox setup screens, missing browser fallback, window layouts, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
+            File.WriteAllText(Path.Combine(path,"visual.txt"),"PASS Chrome, Opera and Firefox setup screens, missing browser fallback, failed Opera launch and retry, window layouts, stable progress refresh, search, filters, extraction settings, modes, multi-select delete, close preference, tray and exit");
             return 0;
         }catch(Exception ex){File.WriteAllText(Path.Combine(path,"visual.txt"),ex.ToString());return 1;}
     }

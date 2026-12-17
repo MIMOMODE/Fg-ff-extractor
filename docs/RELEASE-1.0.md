@@ -13,7 +13,7 @@
 | Browser | Page to open if needed | What to do |
 | --- | --- | --- |
 | Chrome | `chrome://extensions/` | Turn on **Developer mode**, choose **Load unpacked**, paste the folder path and click **Select Folder**. |
-| Opera or Opera GX | `opera://extensions/` | Press **Ctrl+Shift+E** in Opera. Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
+| Opera or Opera GX | `opera://extensions/` | Setup opens a local guide. Press **Ctrl+Shift+E** in Opera. Turn on **Developer mode**, click **Load unpacked** and select the copied folder. |
 | Firefox | `about:debugging#/runtime/this-firefox` | Click **Load Temporary Add-on…**, paste the copied path to `manifest.json` and click **Open**. Repeat after restarting Firefox. |
 
 ![Korvi Setup with browser selector](https://raw.githubusercontent.com/MIMOMODE/korvi/v1.0/docs/setup.png)
@@ -28,13 +28,13 @@ In PowerShell, run `Get-FileHash -Algorithm SHA256 -LiteralPath ".\Korvi-Manager
 **SHA-256**
 
 ```text
-b712742a79ba03ce0b9298473ae8276d3f6088d280a0119c2efa824e2202695c
+49247d8af6ca31eb95cac18a4f357345593725afac7d49862184641c3be257f9
 ```
 
 **Project signature** (ECDSA P-256, SHA-256, IEEE P1363, Base64)
 
 ```text
-MZWaj3mFvfd4GCL2Eymfba2fRl3FbKc4IwFeKcZhDpwKFn+UmI7IpnyYRbSo0WqTefWZpkUQqY4ph4PTlyAeFQ==
+WclJlC/abYsr3FxeKzFpmiXR3/rqT843L3TIDqwMjXbWHEqQVG7HSSwXv3dKTDzT3+HAzGfcTspHj1/AWfz3sg==
 ```
 
 [How to verify the signature](https://github.com/MIMOMODE/korvi/blob/master/docs/GUIDE.md#verify-a-download). The EXE has no Windows Authenticode signature.

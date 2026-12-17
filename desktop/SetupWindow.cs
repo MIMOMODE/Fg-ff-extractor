@@ -152,7 +152,7 @@ internal sealed class SetupWindow:Form
             AcceptButton=copy;CancelButton=done;copy.Focus();
             Invalidate();
         }catch(Exception ex){
-            MessageBox.Show(this,ex.Message,"Korvi setup could not finish",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            MessageBox.Show(this,Program.ErrorText(ex,"Korvi setup could not finish. Please retry."),"Korvi Setup",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             confirm.Text=confirm.AccessibleName="Try again";cancel.Enabled=confirm.Enabled=browser.Enabled=true;
         }finally{installing=false;UseWaitCursor=false;}
         if(Installed)OpenBrowser();
@@ -161,20 +161,28 @@ internal sealed class SetupWindow:Form
     async void OpenBrowser(){
         if(opening || !Installed || IsDisposed)return;
         opening=true;launch.Enabled=false;
-        status.Text="Opening "+selected.Address();
-        TopMost=true;
-        bool navigated=false;
-        try{navigated=await open(selected,closing.Token);}
-        catch(Exception ex) when(ex is OperationCanceledException or IOException or System.ComponentModel.Win32Exception
-            or UnauthorizedAccessException or InvalidOperationException or System.Runtime.InteropServices.COMException){}
-        finally{
+        status.Text=$"Opening {selected}…";
+        bool opened=false;
+        try{
+            // Launching a browser is optional. The installation has already committed.
+            if(selected==SetupBrowser.Chrome)TopMost=true;
+            opened=await open(selected,closing.Token);
+        }catch(OperationCanceledException) when(closing.IsCancellationRequested){
+            return;
+        }catch(Exception ex) when(ex is not OutOfMemoryException){
+            Debug.WriteLine($"Opening {selected} failed: {ex.GetType().Name} (0x{ex.HResult:X8})");
+        }finally{
             if(!IsDisposed && !Disposing){
-                TopMost=false;
+                if(TopMost)TopMost=false;
                 launch.Enabled=true;opening=false;
-                status.Text=navigated?$"{selected} page   ·   {selected.Address()}":
-                    $"Open {selected} and enter {selected.Address()} in the address bar.";
             }
         }
+        if(IsDisposed || Disposing)return;
+        status.Text=!opened
+            ? $"Korvi is installed. Open {selected} and enter {selected.Address()} in the address bar."
+            : selected==SetupBrowser.Opera
+                ? $"In Opera, Ctrl+Shift+E opens {selected.Address()}"
+                : $"{selected} page   ·   {selected.Address()}";
     }
     void CopyPath(){
         try{

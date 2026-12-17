@@ -4,6 +4,13 @@ namespace Korvi;
 
 static class Program
 {
+    internal static string ErrorText(Exception error,string fallback){
+        var detail=error.Message?.Split('\0',2)[0].Trim();
+        return string.IsNullOrWhiteSpace(detail)
+            ? $"{fallback}\n\n{error.GetType().Name} (0x{error.HResult:X8})"
+            : detail;
+    }
+
     [STAThread]
     static int Main(string[] args){
         if(args.Length>0 && (args[0].StartsWith("chrome-extension://",StringComparison.Ordinal) ||
@@ -20,12 +27,13 @@ static class Program
 #if DEBUG
         if(args.Length==2 && args[0]=="--visual")return Window.TestView(args[1]);
 #endif
+        bool installing=args.Contains("--install") || SetupPackage.IsInstaller(Environment.ProcessPath!);
         try {
             if(args.SequenceEqual(["--unregister"])){
                 Bridge.Unregister();
                 return 0;
             }
-            if(args.Contains("--install") || SetupPackage.IsInstaller(Environment.ProcessPath!)){
+            if(installing){
                 using var setup=new SetupWindow();
                 Application.Run(setup);
                 return setup.Installed?0:1;
@@ -51,7 +59,11 @@ static class Program
             Application.Run(gui);
             return 0;
         }catch(Exception ex){
-            if(!args.Contains("--background")) MessageBox.Show(ex.Message,"Korvi Manager",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            if(!args.Contains("--background")){
+                var fallback=installing?"Korvi setup was interrupted. Reopen the installer to try again.":
+                    "Korvi Manager could not start. Exit it from the tray and try again.";
+                MessageBox.Show(ErrorText(ex,fallback),installing?"Korvi Setup":"Korvi Manager",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            }
             return 1;
         }
     }

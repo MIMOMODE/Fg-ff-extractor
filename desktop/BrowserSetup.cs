@@ -36,6 +36,8 @@ internal static class BrowserSetup
 
     internal static byte[] GuideContent(SetupBrowser browser,string root){
         var steps=browser.Steps();
+        var intro=browser==SetupBrowser.Opera?"Keep this tab open so you can copy the folder path below.":
+            $"Enter <code>{browser.Address()}</code> in the address bar.";
         return Encoding.UTF8.GetBytes($$"""
         <!doctype html><html lang="en"><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -48,11 +50,12 @@ internal static class BrowserSetup
           code{background:#242734;border-radius:6px;padding:.25rem .5rem;user-select:all;overflow-wrap:anywhere}
           pre{white-space:pre-wrap;line-height:2}
         </style><main><b>Korvi Manager installed</b><h1>Add Korvi to {{browser}}</h1>
-        <p>Enter <code>{{browser.Address()}}</code> in the address bar.</p>
+        <p>{{intro}}</p>
         <ol><li>{{steps[0]}}</li><li>{{steps[1]}}
         <pre><code>{{System.Net.WebUtility.HtmlEncode(browser.Selection(root))}}</code></pre></li>
         <li>{{steps[2]}}</li></ol>
         <p>{{browser.Note()}}</p>
+        {{(browser==SetupBrowser.Opera?"<p>If the shortcut does not work, enter <code>opera://extensions/</code> in the address bar.</p>":"")}}
         <p>In Korvi, choose Settings → Open Korvi Manager to check the connection.</p></main></html>
         """);
     }
@@ -79,25 +82,42 @@ internal static class BrowserSetup
             Path.GetFileName(p).Equals(exe,StringComparison.OrdinalIgnoreCase) && File.Exists(p));
     }
 
-    internal static async Task<bool> Open(SetupBrowser target,string root,CancellationToken token){
-        var executable=Find(target);
-        if(executable==null)return false;
-        var address=target.Address();
-        var start=new ProcessStartInfo(executable){UseShellExecute=false};
+    internal static Task<bool> Open(SetupBrowser target,string root,CancellationToken token){
         token.ThrowIfCancellationRequested();
+        var executable=Find(target);
+        if(executable==null)return Task.FromResult(false);
+        return Launch(target,root,executable,token,start=>{
+            using var process=Process.Start(start);
+            return process!=null;
+        });
+    }
+
+    internal static Task<bool> Launch(SetupBrowser target,string root,string executable,CancellationToken token,
+            Func<ProcessStartInfo,bool> startBrowser){
+        token.ThrowIfCancellationRequested();
+        var start=new ProcessStartInfo(executable){UseShellExecute=false};
         if(target==SetupBrowser.Firefox){
             start.ArgumentList.Add("-new-window");
-            start.ArgumentList.Add(address);
-            using var firefox=Process.Start(start);
-            return firefox!=null;
+            start.ArgumentList.Add(target.Address());
+            return Task.FromResult(startBrowser(start));
         }
-        // Chromium may discard an internal URL on the command line. Navigate only the
-        // address bar of our unique local guide. The user controls all browser settings.
-        string url=new Uri(Path.Combine(root,target.Guide())).AbsoluteUri+"#"+Guid.NewGuid().ToString("N");
+        var guide=new Uri(Path.Combine(root,target.Guide())).AbsoluteUri;
         start.ArgumentList.Add("--new-window");
+        if(target==SetupBrowser.Opera){
+            // Opera GX can replace its startup window. Open the local guide directly and
+            // let the user press Ctrl+Shift+E, without inspecting or focusing browser UI.
+            start.ArgumentList.Add(guide);
+            return Task.FromResult(startBrowser(start));
+        }
+        if(target!=SetupBrowser.Chrome)throw new ArgumentOutOfRangeException(nameof(target));
+        string url=guide+"#"+Guid.NewGuid().ToString("N");
         start.ArgumentList.Add(url);
-        using var browser=Process.Start(start);
-        if(browser==null)return false;
+        if(!startBrowser(start))return Task.FromResult(false);
+        return NavigateChromeGuide(executable,url,token);
+    }
+
+    static async Task<bool> NavigateChromeGuide(string executable,string url,CancellationToken token){
+        var address=SetupBrowser.Chrome.Address();
         for(int attempt=0;attempt<24;attempt++){
             await Task.Delay(250,token).ConfigureAwait(false);
             var window=GetForegroundWindow();
@@ -159,13 +179,7 @@ internal static class BrowserSetup
         GetWindowThreadProcessId(window,out int pid);
         try{
             using var p=Process.GetProcessById(pid);
-            var actual=p.MainModule?.FileName;
-            if(string.Equals(actual,executable,StringComparison.OrdinalIgnoreCase))return true;
-            // Opera launches its browser from a versioned subdirectory next to opera.exe.
-            return actual!=null && Path.GetFileName(executable).Equals("opera.exe",StringComparison.OrdinalIgnoreCase) &&
-                Path.GetFileName(actual).Equals("opera.exe",StringComparison.OrdinalIgnoreCase) &&
-                Version.TryParse(Path.GetFileName(Path.GetDirectoryName(actual)),out _) &&
-                string.Equals(Path.GetDirectoryName(Path.GetDirectoryName(actual)),Path.GetDirectoryName(executable),StringComparison.OrdinalIgnoreCase);
+            return string.Equals(p.MainModule?.FileName,executable,StringComparison.OrdinalIgnoreCase);
         }catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return false;}
     }
 
